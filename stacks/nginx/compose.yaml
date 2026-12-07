@@ -16,6 +16,12 @@ services:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./html:/usr/share/nginx/html:ro
       - ./certs:/etc/nginx/certs:ro
+    healthcheck:
+      # -k because curl in the container doesn't trust the mkcert CA. This only checks that nginx answers.
+      test: ["CMD", "curl", "-fsk", "-o", "/dev/null", "https://localhost:8443/"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
     networks: [platform]
 
 # Other stacks join this network to sit behind nginx.

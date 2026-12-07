@@ -22,3 +22,19 @@ repos:
     rev: b5609548ec49df35aabb89b6cb71de8f398cd195  # frozen: v26.11.1
     hooks:
       - id: ansible-lint
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+  - repo: local
+    hooks:
+      - id: kics
+        name: kics
+        language: docker_image
+        # Query c6473dae wants `no_log = true` in ansible.cfg, which hides the output of every task.
+        # Tasks that handle secrets set `no_log: true` themselves instead.
+        entry: >-
+          checkmarx/kics:v2.2.1@sha256:49ccc54b6ae7f5d5fc95e96f8f95c18c57f3bba047ab611a03d80792bdff6757
+          scan --path . --no-progress --disable-secrets
+          --exclude-queries c6473dae-8477-4119-88b7-b909b435ce7b
+        pass_filenames: false
