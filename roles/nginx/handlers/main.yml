@@ -1,4 +1,17 @@
-- name: Restart nginx
-  community.docker.docker_compose_v2:
-    project_src: /opt/platform/nginx
-    state: restarted
+# nginx's docs say to reload after a config change: https://nginx.org/en/docs/beginners_guide.html
+# A reload keeps serving while it swaps in the new config. Check the config first, so a mistake fails the run
+# instead of being logged and ignored.
+- name: Check the nginx config
+  community.docker.docker_compose_v2_exec:
+    project_src: "{{ nginx_dir }}"
+    service: nginx
+    command: nginx -t
+  changed_when: false
+  listen: Reload nginx
+
+- name: Reload the nginx config
+  community.docker.docker_compose_v2_exec:
+    project_src: "{{ nginx_dir }}"
+    service: nginx
+    command: nginx -s reload
+  listen: Reload nginx

@@ -9,7 +9,7 @@ updates:
       default-days: 7
   - package-ecosystem: docker-compose
     directories:
-      - /stacks/*
+      - /roles/*/files
     schedule:
       interval: weekly
     # Wait a week before proposing a new release, so a hijacked one is likely caught first.
