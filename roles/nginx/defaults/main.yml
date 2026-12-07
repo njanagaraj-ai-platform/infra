@@ -1,0 +1,7 @@
+# Every name nginx serves. After you change this list, delete .certs/ so the next run makes a new certificate.
+nginx_hostnames:
+  - localhost
+  - auth.localhost
+  - mlflow.localhost
+  - grafana.localhost
+  - api.localhost

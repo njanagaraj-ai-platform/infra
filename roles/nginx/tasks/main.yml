@@ -1,0 +1,60 @@
+# mkcert runs on the Mac, so its root key stays there. Only the site certificate and key go to the VM.
+- name: Create the certificate folder on the Mac
+  delegate_to: localhost
+  become: false
+  run_once: true
+  ansible.builtin.file:
+    path: "{{ playbook_dir }}/.certs"
+    state: directory
+    mode: "0700"
+
+- name: Make the site certificate with mkcert
+  delegate_to: localhost
+  become: false
+  run_once: true
+  ansible.builtin.command:
+    argv: "{{ ['mkcert', '-cert-file', 'platform.pem', '-key-file', 'platform-key.pem'] + nginx_hostnames }}"
+    chdir: "{{ playbook_dir }}/.certs"
+    creates: platform-key.pem
+
+- name: Copy the nginx stack
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/stacks/nginx/"
+    dest: /opt/platform/nginx/
+    owner: root
+    group: root
+    mode: u=rwX,go=rX
+  notify: Restart nginx
+
+# 101 is the nginx user inside the image.
+- name: Create the certificate folder
+  ansible.builtin.file:
+    path: /opt/platform/nginx/certs
+    state: directory
+    owner: root
+    group: "101"
+    mode: "0750"
+
+- name: Copy the site certificate
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/.certs/platform.pem"
+    dest: /opt/platform/nginx/certs/platform.pem
+    owner: root
+    group: "101"
+    mode: "0640"
+  notify: Restart nginx
+
+- name: Copy the site key
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/.certs/platform-key.pem"
+    dest: /opt/platform/nginx/certs/platform-key.pem
+    owner: root
+    group: "101"
+    mode: "0640"
+  diff: false  # --diff would print the key
+  notify: Restart nginx
+
+- name: Start nginx
+  community.docker.docker_compose_v2:
+    project_src: /opt/platform/nginx
+    state: present

@@ -18,6 +18,46 @@ The stack is still being built. The open issues in this repo list what's left.
 - `model-service` loads models from MLflow and accepts only Keycloak tokens.
 - Prometheus collects metrics from nginx and the model service.
 
+## Run it locally
+
+You need Lima, Ansible and mkcert. On a Mac, install them with Homebrew:
+
+```bash
+brew install lima ansible mkcert
+```
+
+Let your Mac trust mkcert's certificates. You only do this once:
+
+```bash
+mkcert -install
+```
+
+Start the VM, then set it up with the playbook:
+
+```bash
+limactl start --name platform lima/platform.yaml
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook site.yml
+```
+
+Open https://localhost:8443. You should see a test page and no certificate warning. Run the playbook again whenever
+you change something. It only changes what differs.
+
+To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete platform`.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `lima/platform.yaml` | The local VM |
+| `site.yml` | The playbook. It runs the roles in `roles/` |
+| `inventory/` | The hosts to set up. Today that's only the Lima VM |
+| `stacks/` | One Docker Compose folder per service. The playbook copies them to `/opt/platform/` on the host |
+
+The playbook makes the site certificate on your Mac and copies only that certificate and its key to the VM. mkcert's
+root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
+127.0.0.1.
+
 ## Working on it
 
 You need pre-commit. Install the git hooks once after cloning:
@@ -31,5 +71,6 @@ While the stack runs locally, secrets live in a `.env` file that git ignores. Ne
 
 ## Checks
 
-CI runs pre-commit on every push and PR, and gitleaks over the whole git history. Actions are pinned by commit SHA,
-and the workflow token can only read. Dependabot keeps the actions up to date.
+CI runs pre-commit on every push and PR, which includes yamllint and ansible-lint. It also runs gitleaks over the
+whole git history. Actions are pinned by commit SHA, and images by digest. The workflow token can only read. Dependabot
+keeps the actions and images up to date.

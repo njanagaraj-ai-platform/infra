@@ -1,0 +1,23 @@
+# The local VM for AI Platform Lab. The README says how to start it.
+minimumLimaVersion: 2.0.0
+base:
+  - template:_images/ubuntu-24.04
+cpus: 4
+memory: 8GiB
+disk: 40GiB
+# Share no Mac folders, so the VM can't read the mkcert root key in your home folder.
+mounts: []
+# The playbook installs Docker, so Lima's own containerd isn't needed.
+containerd:
+  system: false
+  user: false
+portForwards:
+  # nginx is the only way in. macOS lets only root use ports below 1024 on 127.0.0.1, so it uses 8443.
+  - guestPort: 8443
+    hostIP: 127.0.0.1
+    hostPort: 8443
+  # Forward nothing else. 0.0.0.0 matches every guest address, for TCP and UDP.
+  - guestIP: 0.0.0.0
+    guestPortRange: [1, 65535]
+    proto: any
+    ignore: true

@@ -1,0 +1,6 @@
+- name: Set up the platform host
+  hosts: all
+  become: true
+  roles:
+    - docker
+    - nginx
