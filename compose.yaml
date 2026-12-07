@@ -1,0 +1,25 @@
+name: shared-services
+
+services:
+  caddy:
+    build: caddy
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:?set BIND_ADDRESS in .env}:443:8443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  caddy-data:
+  caddy-config:

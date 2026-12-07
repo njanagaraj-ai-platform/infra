@@ -22,6 +22,21 @@ jobs:
       - run: pip install pre-commit==4.7.0
       - run: pre-commit run --all-files --show-diff-on-failure
 
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cp .env.example .env
+      - run: docker compose config --quiet
+      - run: docker compose up --detach --build --wait
+      - name: Test page loads over HTTPS
+        run: curl --silent --show-error --fail --insecure https://localhost/ | grep "AI Platform Lab"
+      - if: failure()
+        run: docker compose logs
+
   gitleaks:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -13,6 +13,28 @@ Compose, behind Caddy on port 443.
 
 The stack is still being built. The open issues in this repo list what's left.
 
+## Run it locally
+
+You need Docker. Copy the settings and start the stack:
+
+```bash
+cp .env.example .env
+docker compose up --detach --build
+```
+
+Open https://localhost in Chrome or Firefox. Your browser warns about the certificate, because Caddy signs it with its
+own local authority. To stop the warning, export Caddy's root certificate and trust it on your Mac:
+
+```bash
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+```
+
+```bash
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain caddy-root.crt
+```
+
+Stop the stack with `docker compose down`. Add `--volumes` to also delete its data.
+
 ## How it connects
 
 - `infra-terraform` builds the server, and the `shared-services` role in `infra-ansible` deploys this repo to it.

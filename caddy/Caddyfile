@@ -1,0 +1,12 @@
+{
+	# Inside the container Caddy listens on 8443, so it needs no extra permissions. Docker maps port 443 to it.
+	https_port 8443
+	http_port 8080
+	# Local certificates for *.localhost. Real certificates come with the server, in #9.
+	local_certs
+	skip_install_trust
+}
+
+https://{$DOMAIN} {
+	respond "AI Platform Lab shared services" 200
+}

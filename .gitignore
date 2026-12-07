@@ -2,4 +2,7 @@
 .env
 *.env
 
+# Caddy's local root certificate, if you export it to trust it.
+*.crt
+
 .DS_Store
