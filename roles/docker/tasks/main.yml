@@ -1,10 +1,40 @@
-- name: Install Docker and the Compose plugin
+# Follows Docker's install guide for Ubuntu: https://docs.docker.com/engine/install/ubuntu/
+
+- name: Remove the unofficial Docker packages
   ansible.builtin.apt:
     name:
       - docker.io
+      - docker-compose
       - docker-compose-v2
-    update_cache: true
-    cache_valid_time: 3600
+      - docker-doc
+      - docker-buildx
+      - podman-docker
+      - containerd
+      - runc
+    state: absent
+
+# Writes /etc/apt/sources.list.d/docker.sources and the signing key, like the guide's manual steps.
+- name: Add Docker's apt repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    signed_by: https://download.docker.com/linux/ubuntu/gpg
+    install_python_debian: true
+  register: docker_repo
+
+- name: Install Docker Engine and the Compose plugin
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    # Read the new repository's package list the first time it is added.
+    update_cache: "{{ docker_repo is changed }}"
 
 - name: Start Docker now and at boot
   ansible.builtin.service:
