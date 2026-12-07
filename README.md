@@ -40,7 +40,7 @@ ansible-galaxy collection install -r requirements.yml
 ansible-playbook site.yml
 ```
 
-Open https://localhost:9443. You should see a test page and no certificate warning. Run the playbook again whenever
+Open https://localhost:8443. You should see a test page and no certificate warning. Run the playbook again whenever
 you change something. It only changes what differs.
 
 To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete platform`.
@@ -55,7 +55,7 @@ To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete p
 | `stacks/` | One Docker Compose folder per service. The playbook copies them to `/opt/platform/` on the host |
 
 The playbook makes the site certificate on your Mac and copies only that certificate and its key to the VM. mkcert's
-root key never leaves your Mac. The VM shares no folders with the Mac, and only port 9443 reaches the Mac, on
+root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
 127.0.0.1.
 
 ## Working on it

@@ -12,11 +12,10 @@ containerd:
   system: false
   user: false
 portForwards:
-  # nginx is the only way in. macOS lets only root use ports below 1024 on 127.0.0.1, and other local VMs often
-  # take 8443, so it uses 9443.
-  - guestPort: 9443
+  # nginx is the only way in. macOS lets only root use ports below 1024 on 127.0.0.1, so it uses 8443.
+  - guestPort: 8443
     hostIP: 127.0.0.1
-    hostPort: 9443
+    hostPort: 8443
   # Forward nothing else. 0.0.0.0 matches every guest address, for TCP and UDP.
   - guestIP: 0.0.0.0
     guestPortRange: [1, 65535]
