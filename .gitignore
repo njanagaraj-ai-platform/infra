@@ -3,3 +3,8 @@
 *.env
 
 .DS_Store
+
+# Site certificate and key from mkcert.
+.certs/
+# ansible-lint cache.
+.ansible/

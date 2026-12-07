@@ -18,3 +18,7 @@ repos:
     rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1
     hooks:
       - id: gitleaks
+  - repo: https://github.com/ansible/ansible-lint
+    rev: b5609548ec49df35aabb89b6cb71de8f398cd195  # frozen: v26.11.1
+    hooks:
+      - id: ansible-lint

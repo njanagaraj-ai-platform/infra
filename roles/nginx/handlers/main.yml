@@ -1,0 +1,4 @@
+- name: Restart nginx
+  community.docker.docker_compose_v2:
+    project_src: /opt/platform/nginx
+    state: restarted
