@@ -1,5 +1,0 @@
-# SOPS encrypts every *.enc.env file for this age public key.
-# The matching private key stays on your machine, never in the repo.
-creation_rules:
-  - path_regex: \.enc\.env$
-    age: REPLACE_WITH_YOUR_AGE_PUBLIC_KEY

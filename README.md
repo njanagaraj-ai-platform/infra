@@ -21,19 +21,14 @@ The stack is still being built. The open issues in this repo list what's left.
 
 ## Working on it
 
-You need pre-commit, sops and age. Install the git hooks once after cloning:
+You need pre-commit. Install the git hooks once after cloning:
 
 ```bash
 pre-commit install
 ```
 
-Secrets live in files named `*.enc.env`, encrypted with SOPS for the age key in `.sops.yaml`. To create or edit one:
-
-```bash
-sops secrets.enc.env
-```
-
-Never commit a decrypted file. `.gitignore` blocks every other `*.env` file, and gitleaks checks each commit.
+While the stack runs locally, secrets live in a `.env` file that git ignores. Never commit it: `.gitignore` blocks every
+`*.env` file, and gitleaks checks each commit. Encrypted secrets with SOPS come back before the first server deploy.
 
 ## Checks
 

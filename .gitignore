@@ -1,6 +1,5 @@
-# Decrypted secrets and local settings. Only encrypted *.enc.env files are committed.
+# Local secrets and settings.
 .env
 *.env
-!*.enc.env
 
 .DS_Store
