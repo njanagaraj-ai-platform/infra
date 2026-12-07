@@ -1,23 +1,22 @@
-# platform-shared-services
+# infra
 
-The shared services server for AI Platform Lab. It runs sign-in and monitoring for the whole platform with Docker
-Compose, behind Caddy on port 443.
+Deploys AI Platform Lab's shared services with Ansible: to a Lima VM on your Mac for local development, and to a cloud
+server later.
 
 | Service | What it does |
 |---|---|
-| Caddy | HTTPS front door. Port 443 is the only port open to the internet |
-| Keycloak and Postgres | Single sign-on for Grafana, JupyterHub, MLflow, ArgoCD and the GPU training API |
-| Grafana | Dashboards, with sign-in through Keycloak |
-| Prometheus | Metrics from this server and from the cluster |
-| Loki | Logs from this server and from the cluster |
+| nginx | HTTPS front door |
+| Keycloak and Postgres | Single sign-on for Grafana and the model API |
+| MLflow | Tracks training runs and models |
+| Prometheus and Grafana | Metrics and dashboards |
 
 The stack is still being built. The open issues in this repo list what's left.
 
 ## How it connects
 
-- `infra-terraform` builds the server, and the `shared-services` role in `infra-ansible` deploys this repo to it.
-- The cluster's Grafana Alloy agent sends metrics and logs here over Tailscale.
-- The Keycloak admin pages and the metrics and log endpoints only work over Tailscale.
+- `training` logs its runs and models to MLflow.
+- `model-service` loads models from MLflow and accepts only Keycloak tokens.
+- Prometheus collects metrics from nginx and the model service.
 
 ## Working on it
 
