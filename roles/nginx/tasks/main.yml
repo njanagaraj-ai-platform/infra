@@ -58,3 +58,6 @@
   community.docker.docker_compose_v2:
     project_src: /opt/platform/nginx
     state: present
+    # Fail the run if nginx doesn't pass its healthcheck.
+    wait: true
+    wait_timeout: 60

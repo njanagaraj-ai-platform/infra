@@ -71,6 +71,7 @@ While the stack runs locally, secrets live in a `.env` file that git ignores. Ne
 
 ## Checks
 
-CI runs pre-commit on every push and PR, which includes yamllint and ansible-lint. It also runs gitleaks over the
-whole git history. Actions are pinned by commit SHA, and images by digest. The workflow token can only read. Dependabot
+CI runs pre-commit on every push and PR. It runs yamllint and ansible-lint, plus two security scanners: zizmor
+checks the workflows and Dependabot config, and KICS checks the Ansible and Compose files. CI also runs gitleaks over
+the whole git history. Actions are pinned by commit SHA, and images by digest. The workflow token can only read. Dependabot
 keeps the actions and images up to date.
