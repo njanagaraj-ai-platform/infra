@@ -1,0 +1,3 @@
+# The playbook's variables for the local VM. Secrets come from vault.yml, which Ansible Vault encrypts:
+# https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html#keep-vaulted-variables-safely-visible
+postgres_password: "{{ vault_postgres_password }}"
