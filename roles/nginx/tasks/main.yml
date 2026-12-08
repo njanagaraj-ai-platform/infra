@@ -1,4 +1,8 @@
-# mkcert runs on the Mac, so its root key stays there. Only the site certificate and key go to the VM.
+# The role follows Ansible's role layout:
+# https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_reuse_roles.html
+# `copy` finds its `src` files in this role's files/ folder.
+
+# mkcert runs on the Mac, so its root key stays there. Only the site certificate and key go to the host.
 - name: Create the certificate folder on the Mac
   delegate_to: localhost
   become: false
@@ -17,46 +21,101 @@
     chdir: "{{ playbook_dir }}/.certs"
     creates: platform-key.pem
 
-- name: Copy the nginx stack
-  ansible.builtin.copy:
-    src: "{{ playbook_dir }}/stacks/nginx/"
-    dest: /opt/platform/nginx/
+- name: Create the nginx folders
+  ansible.builtin.file:
+    path: "{{ nginx_dir }}/{{ item }}"
+    state: directory
     owner: root
     group: root
-    mode: u=rwX,go=rX
-  notify: Restart nginx
+    mode: "0755"
+  loop: ["", conf.d, html]
 
 # 101 is the nginx user inside the image.
 - name: Create the certificate folder
   ansible.builtin.file:
-    path: /opt/platform/nginx/certs
+    path: "{{ nginx_dir }}/certs"
     state: directory
     owner: root
     group: "101"
     mode: "0750"
 
+# A change here makes "Start nginx" recreate the container, so it needs no handler.
+- name: Copy the Compose file
+  ansible.builtin.copy:
+    src: compose.yaml
+    dest: "{{ nginx_dir }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Copy the nginx config
+  ansible.builtin.copy:
+    src: conf.d/
+    dest: "{{ nginx_dir }}/conf.d/"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Find the nginx configs on the host
+  ansible.builtin.find:
+    paths: "{{ nginx_dir }}/conf.d"
+  register: nginx_configs
+
+# copy never deletes files, and nginx loads every file in conf.d. A config the role no longer has would stay active.
+- name: Remove the nginx configs the role no longer has
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ nginx_configs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  vars:
+    nginx_role_configs: "{{ query('ansible.builtin.fileglob', 'conf.d/*') | map('basename') | list }}"
+  when: item.path | basename not in nginx_role_configs
+  notify: Reload nginx
+
+# nginx reads the page from disk on each request, so a change needs no reload.
+- name: Copy the test page
+  ansible.builtin.copy:
+    src: html/
+    dest: "{{ nginx_dir }}/html/"
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Copy the site certificate
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/.certs/platform.pem"
-    dest: /opt/platform/nginx/certs/platform.pem
+    dest: "{{ nginx_dir }}/certs/platform.pem"
     owner: root
     group: "101"
     mode: "0640"
-  notify: Restart nginx
+  notify: Reload nginx
 
 - name: Copy the site key
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/.certs/platform-key.pem"
-    dest: /opt/platform/nginx/certs/platform-key.pem
+    dest: "{{ nginx_dir }}/certs/platform-key.pem"
     owner: root
     group: "101"
     mode: "0640"
   diff: false  # --diff would print the key
-  notify: Restart nginx
+  notify: Reload nginx
+
+# Check the config, certificate and key in a throwaway container from the new Compose file. This runs on every run,
+# so a broken config fails each run until it is fixed, and Compose never starts nginx with it.
+- name: Check the nginx config
+  community.docker.docker_compose_v2_run:
+    project_src: "{{ nginx_dir }}"
+    service: nginx
+    command: nginx -t
+    cleanup: true
+  changed_when: false
 
 - name: Start nginx
   community.docker.docker_compose_v2:
-    project_src: /opt/platform/nginx
+    project_src: "{{ nginx_dir }}"
     state: present
     # Fail the run if nginx doesn't pass its healthcheck.
     wait: true
