@@ -57,6 +57,24 @@
     mode: "0644"
   notify: Reload nginx
 
+- name: Find the nginx configs on the host
+  ansible.builtin.find:
+    paths: "{{ nginx_dir }}/conf.d"
+  register: nginx_configs
+
+# copy never deletes files, and nginx loads every file in conf.d. A config the role no longer has would stay active.
+- name: Remove the nginx configs the role no longer has
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ nginx_configs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  vars:
+    nginx_role_configs: "{{ query('ansible.builtin.fileglob', 'conf.d/*') | map('basename') | list }}"
+  when: item.path | basename not in nginx_role_configs
+  notify: Reload nginx
+
 # nginx reads the page from disk on each request, so a change needs no reload.
 - name: Copy the test page
   ansible.builtin.copy:
@@ -84,6 +102,16 @@
     mode: "0640"
   diff: false  # --diff would print the key
   notify: Reload nginx
+
+# Check the config, certificate and key in a throwaway container from the new Compose file. This runs on every run,
+# so a broken config fails each run until it is fixed, and Compose never starts nginx with it.
+- name: Check the nginx config
+  community.docker.docker_compose_v2_run:
+    project_src: "{{ nginx_dir }}"
+    service: nginx
+    command: nginx -t
+    cleanup: true
+  changed_when: false
 
 - name: Start nginx
   community.docker.docker_compose_v2:
