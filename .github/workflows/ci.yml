@@ -20,7 +20,12 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install pre-commit==4.7.0
+      # CI has no Keychain for vault-pass-client.sh, and ansible-lint doesn't need to decrypt the vault. A dummy
+      # password lets Ansible start.
+      - run: echo dummy > "$RUNNER_TEMP/vault-pass"
       - run: pre-commit run --all-files --show-diff-on-failure
+        env:
+          ANSIBLE_VAULT_PASSWORD_FILE: ${{ runner.temp }}/vault-pass
 
   gitleaks:
     runs-on: ubuntu-24.04

@@ -32,6 +32,14 @@ Let your Mac trust mkcert's certificates. You only do this once:
 mkcert -install
 ```
 
+Make a vault password and keep it in your Keychain. You only do this once. Ansible Vault encrypts the playbook's
+secrets with it, and `vault-pass-client.sh` reads it when Ansible needs it. This makes a random password, so you never
+see it:
+
+```bash
+security add-generic-password -a "$USER" -s ai-platform-lab-vault -w "$(openssl rand -base64 32)"
+```
+
 Start the VM, then set it up with the playbook:
 
 ```bash
@@ -53,6 +61,7 @@ To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete p
 | `site.yml` | The playbook. It runs the roles in `roles/` |
 | `roles/` | One role per service. Each role holds its tasks and the files it deploys, as the [Ansible docs](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_reuse_roles.html) lay out roles. The nginx role puts its files in `/opt/platform/nginx/` on the host |
 | `inventory/` | The hosts to set up. Today that's only the Lima VM |
+| `vault-pass-client.sh` | Gives Ansible the vault password from your Keychain |
 
 The playbook makes the site certificate on your Mac and copies only that certificate and its key to the VM. mkcert's
 root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
@@ -66,8 +75,15 @@ You need pre-commit. Install the git hooks once after cloning:
 pre-commit install
 ```
 
-While the stack runs locally, secrets live in a `.env` file that git ignores. Never commit it: `.gitignore` blocks every
-`*.env` file, and gitleaks checks each commit. Encrypted secrets with SOPS come back before the first server deploy.
+Secrets, such as database passwords, live in `inventory/group_vars/<group>/vault.yml`, encrypted with
+[Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html). Only encrypted secrets go in git, and
+gitleaks checks each commit for plain ones. Each secret's name starts with `vault_`, and `vars.yml` next to it says
+where the playbook uses it, as the
+[Ansible tips](https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html#keep-vaulted-variables-safely-visible)
+suggest. Change a secret with `ansible-vault edit inventory/group_vars/local/vault.yml`.
+
+A fresh clone can't decrypt the vault file, because it uses the repo owner's vault password. Make your own: delete
+the file, then run `ansible-vault create` on the same path and set each `vault_` variable that `vars.yml` uses.
 
 ## Checks
 
