@@ -59,13 +59,15 @@ To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete p
 |---|---|
 | `lima/platform.yaml` | The local VM |
 | `site.yml` | The playbook. It runs the roles in `roles/` |
-| `roles/` | One role per service. Each role holds its tasks and the files it deploys, as the [Ansible docs](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_reuse_roles.html) lay out roles. The nginx role puts its files in `/opt/platform/nginx/` on the host |
-| `inventory/` | The hosts to set up. Today that's only the Lima VM |
+| `roles/` | One role per service. Each role holds its tasks and the files it deploys, as the [Ansible docs](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_reuse_roles.html) lay out roles. Each role puts its files in `/opt/platform/<role>/` on the host |
+| `inventory/` | The hosts to set up. Today that's only the Lima VM, in the `local` group. `group_vars/local/` holds its variables, with secrets encrypted in `vault.yml` |
 | `vault-pass-client.sh` | Gives Ansible the vault password from your Keychain |
 
 The playbook makes the site certificate on your Mac and copies only that certificate and its key to the VM. mkcert's
 root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
 127.0.0.1.
+
+Postgres publishes no port. Other containers on the `platform` Docker network reach it at `postgres:5432`.
 
 ## Working on it
 

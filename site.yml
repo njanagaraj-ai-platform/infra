@@ -4,3 +4,5 @@
   roles:
     - docker
     - nginx
+    # After nginx, whose Compose project creates the platform network.
+    - postgres

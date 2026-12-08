@@ -1,0 +1,46 @@
+# The role follows the same layout as the nginx role. Postgres keeps its data in a Docker volume, so the host only
+# holds its Compose file and its password.
+
+- name: Create the Postgres folder
+  ansible.builtin.file:
+    path: "{{ postgres_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# 70 is the postgres user inside the image.
+- name: Create the secrets folder
+  ansible.builtin.file:
+    path: "{{ postgres_dir }}/secrets"
+    state: directory
+    owner: root
+    group: "70"
+    mode: "0750"
+
+# Postgres reads the password only when it creates the database, on the first start. Changing it here later doesn't
+# change the database's password.
+- name: Write the Postgres password
+  ansible.builtin.copy:
+    content: "{{ postgres_password }}"
+    dest: "{{ postgres_dir }}/secrets/postgres_password"
+    owner: root
+    group: "70"
+    mode: "0440"
+  no_log: true  # Without it, --diff and -v would print the password
+
+- name: Copy the Compose file
+  ansible.builtin.copy:
+    src: compose.yaml
+    dest: "{{ postgres_dir }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Start Postgres
+  community.docker.docker_compose_v2:
+    project_src: "{{ postgres_dir }}"
+    state: present
+    # Fail the run if Postgres doesn't pass its healthcheck. The first start creates the database, so allow longer.
+    wait: true
+    wait_timeout: 120

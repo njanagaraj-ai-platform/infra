@@ -1,0 +1,47 @@
+# Follows the Postgres image docs: https://hub.docker.com/_/postgres
+# KICS's "Shared Volumes Between Containers" check flags the data volume, though only this service uses it.
+# kics-scan disable=8c978947-0ff6-485c-b0c2-0bfca6026466
+services:
+  postgres:
+    # yamllint disable-line rule:line-length
+    image: postgres:18.7-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    restart: unless-stopped
+    # Run as the image's postgres user from the start, instead of starting as root and switching. The image docs call
+    # this an arbitrary --user.
+    user: "70:70"
+    read_only: true
+    # Postgres writes its socket to /var/run/postgresql. Its data goes in the volume.
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # The image reads the superuser password from this file when it creates the database, on the first start.
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      # Check over TCP, not the socket. While the image creates the database, a temporary server listens only on the
+      # socket, and a socket check would pass too early.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    # No ports. Only containers on the platform network can reach Postgres, at postgres:5432.
+    networks: [platform]
+
+# Compose mounts the secret as a single file at /run/secrets/postgres_password:
+# https://docs.docker.com/compose/how-tos/use-secrets/
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+
+volumes:
+  data:
+
+# nginx's Compose project creates this network.
+networks:
+  platform:
+    external: true
