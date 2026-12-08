@@ -16,8 +16,10 @@ portForwards:
   - guestPort: 8443
     hostIP: 127.0.0.1
     hostPort: 8443
-  # Forward nothing else. 0.0.0.0 matches every guest address, for TCP and UDP.
+  # Forward nothing else. 0.0.0.0 matches every guest address, for TCP and UDP. Since Lima 2.0 the rule also needs
+  # guestIPMustBeZero: false, or it skips ports bound to 127.0.0.1: https://lima-vm.io/docs/config/port/
   - guestIP: 0.0.0.0
+    guestIPMustBeZero: false
     guestPortRange: [1, 65535]
     proto: any
     ignore: true

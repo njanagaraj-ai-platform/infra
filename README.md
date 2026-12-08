@@ -53,6 +53,9 @@ you change something. It only changes what differs.
 
 To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete platform`.
 
+Lima copies `lima/platform.yaml` when it creates the VM, so a later change to the file doesn't reach a VM that already
+exists. Stop the VM, make the same change with `limactl edit platform`, then start it again.
+
 ## Layout
 
 | Path | What it holds |
