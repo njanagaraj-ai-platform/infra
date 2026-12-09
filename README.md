@@ -51,6 +51,13 @@ ansible-playbook site.yml
 Open https://localhost:8443. You should see a test page and no certificate warning. Run the playbook again whenever
 you change something. It only changes what differs.
 
+Keycloak's admin console is at https://auth.localhost:8443. Sign in as `admin`. This copies the password to your
+clipboard without showing it:
+
+```bash
+ansible-vault view inventory/group_vars/local/vault.yml | awk -F'"' '/^vault_keycloak_admin_password:/ {printf "%s", $2}' | pbcopy
+```
+
 To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete platform`.
 
 Lima copies `lima/platform.yaml` when it creates the VM, so a later change to the file doesn't reach a VM that already
@@ -70,7 +77,10 @@ The playbook makes the site certificate on your Mac and copies only that certifi
 root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
 127.0.0.1.
 
-Postgres publishes no port. Other containers on the `platform` Docker network reach it at `postgres:5432`.
+Postgres and Keycloak publish no ports. Other containers on the `platform` Docker network reach Postgres at
+`postgres:5432`. Each service gets its own database and login role, listed in `postgres_databases` in `vars.yml`.
+nginx passes the requests for `auth.localhost` to Keycloak at `keycloak:8080`. It passes only the paths Keycloak's
+[reverse proxy guide](https://www.keycloak.org/server/reverseproxy) says to expose, plus the admin console.
 
 ## Working on it
 
@@ -85,7 +95,8 @@ Secrets, such as database passwords, live in `inventory/group_vars/<group>/vault
 gitleaks checks each commit for plain ones. Each secret's name starts with `vault_`, and `vars.yml` next to it says
 where the playbook uses it, as the
 [Ansible tips](https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html#keep-vaulted-variables-safely-visible)
-suggest. Change a secret with `ansible-vault edit inventory/group_vars/local/vault.yml`.
+suggest. Change a secret with `ansible-vault edit inventory/group_vars/local/vault.yml`. Make each new password with
+`openssl rand -hex 32`. Hex needs no escaping in any file the playbook writes.
 
 A fresh clone can't decrypt the vault file, because it uses the repo owner's vault password. Make your own: delete
 the file, then run `ansible-vault create` on the same path and set each `vault_` variable that `vars.yml` uses.

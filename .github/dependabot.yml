@@ -15,3 +15,12 @@ updates:
     # Wait a week before proposing a new release, so a hijacked one is likely caught first.
     cooldown:
       default-days: 7
+  # Keycloak's image is built from a Dockerfile, so its base image needs this ecosystem too.
+  - package-ecosystem: docker
+    directories:
+      - /roles/*/files
+    schedule:
+      interval: weekly
+    # Wait a week before proposing a new release, so a hijacked one is likely caught first.
+    cooldown:
+      default-days: 7
