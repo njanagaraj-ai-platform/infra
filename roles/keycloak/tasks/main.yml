@@ -1,0 +1,53 @@
+# The role follows the same layout as the postgres role. Keycloak keeps its data in Postgres, so the host only holds
+# the image's Dockerfile, the Compose file and Keycloak's passwords.
+
+- name: Create the Keycloak folder
+  ansible.builtin.file:
+    path: "{{ keycloak_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create the secrets folder
+  ansible.builtin.file:
+    path: "{{ keycloak_dir }}/secrets"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# Keycloak reads its options from this file as well as from the environment. Only the passwords go here, so
+# `docker inspect` doesn't show them. Keycloak reads the file as a Java properties file, where a backslash escapes the
+# next character, so make these passwords with `openssl rand -hex 32`. Keycloak runs in group root, gid 0, so on the
+# host only root can read the file.
+- name: Write Keycloak's passwords
+  ansible.builtin.copy:
+    content: |
+      db-password={{ keycloak_db_password }}
+      bootstrap-admin-password={{ keycloak_admin_password }}
+    dest: "{{ keycloak_dir }}/secrets/keycloak.conf"
+    owner: root
+    group: root
+    mode: "0440"
+  no_log: true  # Without it, --diff and -v would print the passwords
+
+- name: Copy the Dockerfile and the Compose file
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ keycloak_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [Dockerfile, compose.yaml]
+
+- name: Start Keycloak
+  community.docker.docker_compose_v2:
+    project_src: "{{ keycloak_dir }}"
+    state: present
+    # Build the image on every run. Docker's cache makes that quick, and the task only reports a change when the
+    # image changes and Compose recreates the container.
+    build: always
+    # Fail the run if Keycloak doesn't pass its healthcheck. The first start creates its tables, so allow longer.
+    wait: true
+    wait_timeout: 300

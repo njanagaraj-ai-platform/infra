@@ -1,0 +1,57 @@
+# Follows Keycloak's guides on containers, reverse proxies and the hostname:
+# https://www.keycloak.org/server/containers
+# https://www.keycloak.org/server/reverseproxy
+# https://www.keycloak.org/server/hostname
+services:
+  keycloak:
+    # Compose builds the image from the Dockerfile next to this file.
+    build: .
+    # --optimized skips the build step that the Dockerfile already ran.
+    command: ["--config-file=/run/secrets/keycloak.conf", "start", "--optimized"]
+    restart: unless-stopped
+    read_only: true
+    # Keycloak writes its transaction logs and temporary files to data/. Its real data is in Postgres.
+    tmpfs:
+      - /tmp
+      - /opt/keycloak/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # The heap grows to 70% of the container's memory, so the container guide says to always set a limit.
+    mem_limit: 1g
+    environment:
+      KC_DB_URL_HOST: postgres
+      KC_DB_USERNAME: keycloak
+      # The address users and apps see. Keycloak builds every link and token issuer from it, never from a request.
+      KC_HOSTNAME: https://auth.localhost:8443
+      # nginx ends TLS and sends plain HTTP to port 8080, over the platform network.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+    # Holds the database and admin passwords. Keycloak only reads a config file whose name ends in .conf.
+    secrets:
+      - source: keycloak_conf
+        target: keycloak.conf
+    healthcheck:
+      # The image has no curl, so this uses bash's /dev/tcp, as the health guide shows:
+      # https://www.keycloak.org/observability/health
+      # Port 9000 is the management port, which nginx doesn't expose.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"
+      interval: 30s
+      # The first start creates Keycloak's tables.
+      start_period: 120s
+      start_interval: 2s
+    # No ports. nginx reaches Keycloak at keycloak:8080 over the platform network.
+    networks: [platform]
+
+secrets:
+  keycloak_conf:
+    file: ./secrets/keycloak.conf
+
+# nginx's Compose project creates this network.
+networks:
+  platform:
+    external: true

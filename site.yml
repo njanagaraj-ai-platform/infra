@@ -6,3 +6,5 @@
     - nginx
     # After nginx, whose Compose project creates the platform network.
     - postgres
+    # After postgres, which creates Keycloak's database.
+    - keycloak

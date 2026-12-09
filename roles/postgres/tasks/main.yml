@@ -44,3 +44,24 @@
     # Fail the run if Postgres doesn't pass its healthcheck. The first start creates the database, so allow longer.
     wait: true
     wait_timeout: 120
+
+# The image creates only the superuser. Each service gets its own login role and a database it owns, so it can't reach
+# the others' data. The SQL goes in on stdin, so the password never shows in a process list. Changing a password in the
+# vault later doesn't change the role's password.
+- name: Create a database for each service
+  community.docker.docker_compose_v2_exec:
+    project_src: "{{ postgres_dir }}"
+    service: postgres
+    command: psql -X -v ON_ERROR_STOP=1 -U postgres
+    stdin: |
+      \set name '{{ item.name }}'
+      \set password '{{ item.password | replace("\\", "\\\\") | replace("'", "''") }}'
+      SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'name', :'password')
+        WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'name') \gexec
+      SELECT format('CREATE DATABASE %I OWNER %I', :'name', :'name')
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec
+  loop: "{{ postgres_databases }}"
+  register: postgres_database
+  # psql prints CREATE ROLE or CREATE DATABASE only when it creates one.
+  changed_when: "'CREATE' in postgres_database.stdout"
+  no_log: true  # The SQL holds the password. Without no_log, a failure or -v would print it

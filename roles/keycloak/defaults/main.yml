@@ -1,0 +1,2 @@
+# Where the role puts Keycloak's files on the host.
+keycloak_dir: /opt/platform/keycloak
