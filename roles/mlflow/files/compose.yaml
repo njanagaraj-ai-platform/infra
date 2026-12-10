@@ -36,6 +36,9 @@ services:
       # Their eight worker processes took about 2 GiB of memory. The setting is in MLflow's environment variable list:
       # https://mlflow.org/docs/latest/api_reference/python_api/mlflow.environment_variables.html#mlflow.environment_variables.MLFLOW_SERVER_ENABLE_JOB_EXECUTION
       MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+      # MLflow 3 sends usage data to its developers by default. This turns it off, as its usage tracking page says:
+      # https://mlflow.org/docs/latest/community/usage-tracking/
+      MLFLOW_DISABLE_TELEMETRY: "true"
     secrets: [pgpass]
     volumes:
       - artifacts:/mlartifacts
