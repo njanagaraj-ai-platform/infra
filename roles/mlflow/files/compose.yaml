@@ -1,0 +1,67 @@
+# Follows MLflow's tracking server and network security guides:
+# https://mlflow.org/docs/latest/self-hosting/architecture/tracking-server/
+# https://mlflow.org/docs/latest/self-hosting/security/network/
+# KICS's "Shared Volumes Between Containers" check flags the artifacts volume, though only this service uses it.
+# kics-scan disable=8c978947-0ff6-485c-b0c2-0bfca6026466
+services:
+  mlflow:
+    # Compose builds the image from the Dockerfile next to this file.
+    build: .
+    command:
+      - mlflow
+      - server
+      # Listen on the platform network, not only inside the container.
+      - --host=0.0.0.0
+      - --port=5000
+      # One person uses it, and each worker holds a full copy of MLflow in memory. The default is 4.
+      - --workers=1
+      # No password in the address. libpq reads it from the file in PGPASSFILE.
+      - --backend-store-uri=postgresql://mlflow@postgres/mlflow
+      # Clients send and fetch model files through MLflow, which keeps them in the volume.
+      - --artifacts-destination=/mlartifacts
+      # The Host headers MLflow accepts: from nginx, and from containers on the platform network.
+      - --allowed-hosts=mlflow.localhost,mlflow:5000
+      # The browser sends this Origin with the UI's own requests. Without it, MLflow blocks every POST from the UI.
+      - --cors-allowed-origins=https://mlflow.localhost:8443
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # The image has no home folder for uid 10001.
+      HOME: /tmp
+      PGPASSFILE: /run/secrets/pgpass
+      # Background jobs run MLflow's GenAI features, such as scorers and trace archival, which the platform doesn't use.
+      # Their eight worker processes took about 2 GiB of memory. The setting is in MLflow's environment variable list:
+      # https://mlflow.org/docs/latest/api_reference/python_api/mlflow.environment_variables.html#mlflow.environment_variables.MLFLOW_SERVER_ENABLE_JOB_EXECUTION
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+    secrets: [pgpass]
+    volumes:
+      - artifacts:/mlartifacts
+    healthcheck:
+      # The image has no curl, so this uses Python. It calls MLflow by its name on the platform network, which is one
+      # of --allowed-hosts.
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://mlflow:5000/health')"
+      interval: 30s
+      # The first start creates MLflow's tables.
+      start_period: 120s
+      start_interval: 2s
+    # No ports. nginx reaches MLflow at mlflow:5000 over the platform network.
+    networks: [platform]
+
+secrets:
+  pgpass:
+    file: ./secrets/pgpass
+
+volumes:
+  artifacts:
+
+# nginx's Compose project creates this network.
+networks:
+  platform:
+    external: true
