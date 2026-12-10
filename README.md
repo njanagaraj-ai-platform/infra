@@ -58,6 +58,19 @@ clipboard without showing it:
 ansible-vault view inventory/group_vars/local/vault.yml | awk -F'"' '/^vault_keycloak_admin_password:/ {printf "%s", $2}' | pbcopy
 ```
 
+Keycloak's `platform` realm has one client, `model-api-client`. Programs use it to call the model API: they get a
+token with the client's ID and secret, using the client credentials grant, and send it with each request. The token's
+audience is `model-api`, which the model API checks. This gets a token without showing the secret:
+
+```bash
+ansible-vault view inventory/group_vars/local/vault.yml \
+  | awk -F'"' '/^vault_keycloak_model_api_client_secret:/ {printf "client_secret=%s", $2}' \
+  | curl -s https://auth.localhost:8443/realms/platform/protocol/openid-connect/token \
+      -d grant_type=client_credentials -d client_id=model-api-client -d @-
+```
+
+The reply is JSON, with the token in `access_token`. It lasts 5 minutes.
+
 MLflow is at https://mlflow.localhost:8443. It has no sign-in yet, so it is only reachable from your Mac.
 
 To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete platform`.
@@ -103,6 +116,18 @@ where the playbook uses it, as the
 [Ansible tips](https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html#keep-vaulted-variables-safely-visible)
 suggest. Change a secret with `ansible-vault edit inventory/group_vars/local/vault.yml`. Make each new password with
 `openssl rand -hex 32`. Hex needs no escaping in any file the playbook writes.
+
+The realm comes from `roles/keycloak/templates/platform-realm.json.j2`. Ansible fills in the client secret from the
+vault, and Keycloak imports the file when it starts. As Keycloak's
+[import guide](https://www.keycloak.org/server/importExport) says, it skips the import if the realm already exists. So
+a change to the file, or to the client secret, doesn't reach a running realm. Delete the realm in the admin console,
+then run the playbook and restart Keycloak in the VM, from `/opt/platform/keycloak`:
+
+```bash
+sudo docker compose restart
+```
+
+Keycloak doesn't save changes made in the admin console to the file, so make them in the file.
 
 A new MLflow version can change its database tables. MLflow then won't start until you upgrade them, as its
 [backend store guide](https://mlflow.org/docs/latest/self-hosting/architecture/backend-store/) says. Run this in

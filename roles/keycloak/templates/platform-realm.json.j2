@@ -1,0 +1,32 @@
+{
+  "realm": "platform",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "model-api-client",
+      "name": "Model API client",
+      "description": "Programs get a token for the model API with this client, using the client credentials grant.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": {{ keycloak_model_api_client_secret | to_json }},
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "model-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "model-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

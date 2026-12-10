@@ -27,6 +27,17 @@
     mode: "0440"
   no_log: true
 
+# Keycloak imports the realm on start, only if it doesn't exist yet. The file in the repo holds no secrets. This copy
+# gets the client secret from the vault, so it goes in the secrets folder.
+- name: Write the realm file
+  ansible.builtin.template:
+    src: platform-realm.json.j2
+    dest: "{{ keycloak_dir }}/secrets/platform-realm.json"
+    owner: root
+    group: root
+    mode: "0440"
+  no_log: true
+
 - name: Copy the Dockerfile and the Compose file
   ansible.builtin.copy:
     src: "{{ item }}"
