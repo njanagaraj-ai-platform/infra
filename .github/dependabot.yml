@@ -1,10 +1,10 @@
 version: 2
+# Each ecosystem waits a week before proposing a new release, so a hijacked one is likely caught first.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    # Wait a week before proposing a new release, so a hijacked one is likely caught first.
     cooldown:
       default-days: 7
   - package-ecosystem: docker-compose
@@ -12,15 +12,13 @@ updates:
       - /roles/*/files
     schedule:
       interval: weekly
-    # Wait a week before proposing a new release, so a hijacked one is likely caught first.
     cooldown:
       default-days: 7
-  # Keycloak's image is built from a Dockerfile, so its base image needs this ecosystem too.
+  # Keycloak and MLflow build from Dockerfiles, so their base images need this ecosystem too.
   - package-ecosystem: docker
     directories:
       - /roles/*/files
     schedule:
       interval: weekly
-    # Wait a week before proposing a new release, so a hijacked one is likely caught first.
     cooldown:
       default-days: 7

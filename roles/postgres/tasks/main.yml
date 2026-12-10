@@ -1,6 +1,3 @@
-# The role follows the same layout as the nginx role. Postgres keeps its data in a Docker volume, so the host only
-# holds its Compose file and its password.
-
 - name: Create the Postgres folder
   ansible.builtin.file:
     path: "{{ postgres_dir }}"
@@ -27,7 +24,7 @@
     owner: root
     group: "70"
     mode: "0440"
-  no_log: true  # Without it, --diff and -v would print the password
+  no_log: true
 
 - name: Copy the Compose file
   ansible.builtin.copy:
@@ -41,7 +38,7 @@
   community.docker.docker_compose_v2:
     project_src: "{{ postgres_dir }}"
     state: present
-    # Fail the run if Postgres doesn't pass its healthcheck. The first start creates the database, so allow longer.
+    # The first start creates the database, so allow longer.
     wait: true
     wait_timeout: 120
 
@@ -64,4 +61,4 @@
   register: postgres_database
   # psql prints CREATE ROLE or CREATE DATABASE only when it creates one.
   changed_when: "'CREATE' in postgres_database.stdout"
-  no_log: true  # The SQL holds the password. Without no_log, a failure or -v would print it
+  no_log: true  # The SQL holds the password

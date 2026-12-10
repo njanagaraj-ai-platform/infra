@@ -1,2 +1,1 @@
-# Where the role puts MLflow's files on the host.
 mlflow_dir: /opt/platform/mlflow
