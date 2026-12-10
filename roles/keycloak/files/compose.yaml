@@ -1,12 +1,6 @@
-# Follows Keycloak's guides on containers, reverse proxies and the hostname:
-# https://www.keycloak.org/server/containers
-# https://www.keycloak.org/server/reverseproxy
-# https://www.keycloak.org/server/hostname
 services:
   keycloak:
-    # Compose builds the image from the Dockerfile next to this file.
     build: .
-    # --optimized skips the build step that the Dockerfile already ran.
     command: ["--config-file=/run/secrets/keycloak.conf", "start", "--optimized"]
     restart: unless-stopped
     read_only: true
@@ -32,9 +26,8 @@ services:
       - source: keycloak_conf
         target: keycloak.conf
     healthcheck:
-      # The image has no curl, so this uses bash's /dev/tcp, as the health guide shows:
-      # https://www.keycloak.org/observability/health
-      # Port 9000 is the management port, which nginx doesn't expose.
+      # The image has no curl, so this uses bash's /dev/tcp. Port 9000 is the management port, which nginx
+      # doesn't expose.
       test:
         - CMD
         - bash

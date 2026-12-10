@@ -1,4 +1,3 @@
-# Where the role puts Postgres's files on the host.
 postgres_dir: /opt/platform/postgres
 
 # The databases to create, one per service. Each gets a login role with the same name, which owns it. For example:

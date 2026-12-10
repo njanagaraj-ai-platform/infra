@@ -1,4 +1,3 @@
-# Where the role puts nginx's files on the host.
 nginx_dir: /opt/platform/nginx
 
 # Every name nginx serves. After you change this list, delete .certs/ so the next run makes a new certificate.
