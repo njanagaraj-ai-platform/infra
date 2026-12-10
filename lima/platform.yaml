@@ -11,6 +11,14 @@ mounts: []
 containerd:
   system: false
   user: false
+provision:
+  # sudo looks up the VM's own name. Without this line the lookup goes to DNS, which can hang for over 10 s, and
+  # Ansible's become times out. Debian's installer adds the same line. Lima runs this on every boot.
+  - mode: system
+    script: |
+      #!/bin/sh
+      sed -i '/^127\.0\.1\.1\s/d' /etc/hosts
+      echo "127.0.1.1 $(hostname)" >> /etc/hosts
 portForwards:
   # nginx is the only way in. macOS lets only root use ports below 1024 on 127.0.0.1, so it uses 8443.
   - guestPort: 8443
