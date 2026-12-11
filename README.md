@@ -6,17 +6,19 @@ server later.
 | Service | What it does |
 |---|---|
 | nginx | HTTPS front door |
-| Keycloak and Postgres | Single sign-on for Grafana and the model API |
+| Keycloak and Postgres | Tokens for the model API, and later sign-in for Grafana. Postgres also holds MLflow's runs |
 | MLflow | Tracks training runs and models |
-| Prometheus and Grafana | Metrics and dashboards |
+| Prometheus and Grafana | Metrics and dashboards. Planned |
 
-The stack is still being built. The open issues in this repo list what's left.
+nginx, Keycloak, Postgres and MLflow run today. Prometheus and Grafana come next, in
+[#6](https://github.com/njanagaraj-ai-platform/infra/issues/6) and
+[#5](https://github.com/njanagaraj-ai-platform/infra/issues/5).
 
 ## How it connects
 
 - `training` logs its runs and models to MLflow.
 - `model-service` loads models from MLflow and accepts only Keycloak tokens.
-- Prometheus collects metrics from nginx and the model service.
+- Prometheus will collect metrics from nginx and the model service.
 
 ## Run it locally
 
@@ -101,7 +103,7 @@ Postgres, Keycloak and MLflow publish no ports. Other containers on the `platfor
 nginx passes the requests for `auth.localhost` to Keycloak at `keycloak:8080`. It passes only the paths Keycloak's
 [reverse proxy guide](https://www.keycloak.org/server/reverseproxy) says to expose, plus the admin console.
 It passes the requests for `api.localhost` to the model service at `model-service:8000`, except `/metrics`, which
-only Prometheus reads, inside Docker.
+only Prometheus will read, inside Docker.
 
 MLflow keeps runs in its Postgres database and model files in the `mlflow_artifacts` Docker volume. Clients send
 and fetch model files through MLflow, so they need no access to the volume.
