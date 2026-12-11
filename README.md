@@ -5,7 +5,7 @@ server later.
 
 | Service | What it does |
 |---|---|
-| nginx | HTTPS front door |
+| nginx | Serves every site over HTTPS. The only way in |
 | Keycloak and Postgres | Tokens for the model API, and later sign-in for Grafana. Postgres also holds MLflow's runs |
 | MLflow | Tracks training runs and models |
 | Prometheus and Grafana | Metrics and dashboards. Planned |
@@ -60,18 +60,11 @@ clipboard without showing it:
 ansible-vault view inventory/group_vars/local/vault.yml | awk -F'"' '/^vault_keycloak_admin_password:/ {printf "%s", $2}' | pbcopy
 ```
 
-Keycloak's `platform` realm has one client, `model-api-client`. Programs use it to call the model API: they get a
-token with the client's ID and secret, using the client credentials grant, and send it with each request. The token's
-audience is `model-api`, which the model API checks. This gets a token without showing the secret:
-
-```bash
-ansible-vault view inventory/group_vars/local/vault.yml \
-  | awk -F'"' '/^vault_keycloak_model_api_client_secret:/ {printf "client_secret=%s", $2}' \
-  | curl -s https://auth.localhost:8443/realms/platform/protocol/openid-connect/token \
-      -d grant_type=client_credentials -d client_id=model-api-client -d @-
-```
-
-The reply is JSON, with the token in `access_token`. It lasts 5 minutes.
+Keycloak's `platform` realm has one client, `model-api-client`. Programs use its ID and secret to get a token, with
+the client credentials grant, and send the token with each request to the model API. The token's audience is
+`model-api`, which the model API checks. The
+[model-service README](https://github.com/njanagaraj-ai-platform/model-service#call-it) shows how to get a token and
+call the API.
 
 MLflow is at https://mlflow.localhost:8443. It has no sign-in yet, so it is only reachable from your Mac.
 
@@ -100,6 +93,7 @@ root key never leaves your Mac. The VM shares no folders with the Mac, and only 
 Postgres, Keycloak and MLflow publish no ports. Other containers on the `platform` Docker network reach Postgres at
 `postgres:5432` and MLflow at `http://mlflow:5000`. Each service gets its own database and login role, listed in
 `postgres_databases` in `vars.yml`.
+
 nginx passes the requests for `auth.localhost` to Keycloak at `keycloak:8080`. It passes only the paths Keycloak's
 [reverse proxy guide](https://www.keycloak.org/server/reverseproxy) says to expose, plus the admin console.
 It passes the requests for `api.localhost` to the model service at `model-service:8000`, except `/metrics`, which
@@ -155,12 +149,12 @@ the VM, from `/opt/platform/mlflow`:
 sudo docker compose run --rm mlflow mlflow db upgrade postgresql://mlflow@postgres/mlflow
 ```
 
-A fresh clone can't decrypt the vault file, because it uses the repo owner's vault password. Make your own: delete
-the file, then run `ansible-vault create` on the same path and set each `vault_` variable that `vars.yml` uses.
+The vault file is encrypted with the repo owner's vault password, so a fresh clone can't decrypt it. Make your own.
+Delete the file, run `ansible-vault create` on the same path, and set each `vault_` variable that `vars.yml` uses.
 
 ## Checks
 
-CI runs pre-commit on every push and PR. It runs yamllint and ansible-lint, plus two security scanners: zizmor
-checks the workflows and Dependabot config, and KICS checks the Ansible and Compose files. CI also runs gitleaks over
-the whole git history. Actions are pinned by commit SHA, and images by digest. The workflow token can only read. Dependabot
+CI runs pre-commit on every push and PR. It runs yamllint, ansible-lint and two security scanners. zizmor checks the
+workflows and Dependabot config, and KICS checks the Ansible and Compose files. CI also runs gitleaks over the whole
+git history. Actions are pinned by commit SHA, and images by digest. The workflow token can only read. Dependabot
 keeps the actions and images up to date.
