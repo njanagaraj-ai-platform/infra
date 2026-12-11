@@ -33,8 +33,24 @@
     # Read the new repository's package list the first time it is added.
     update_cache: "{{ docker_repo is changed }}"
 
+# The local log driver keeps at most 100 MB of logs per container: 5 compressed files of 20 MB.
+- name: Write Docker's daemon config
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+    # Docker won't start with a broken config, so check it before Docker reads it.
+    validate: dockerd --validate --config-file %s
+  notify: Restart Docker
+
 - name: Start Docker now and at boot
   ansible.builtin.service:
     name: docker
     state: started
     enabled: true
+
+# Restart Docker now if its config changed, before the next roles create their containers.
+- name: Apply Docker's new config
+  ansible.builtin.meta: flush_handlers

@@ -106,6 +106,17 @@ only Prometheus reads, inside Docker.
 MLflow keeps runs in its Postgres database and model files in the `mlflow_artifacts` Docker volume. Clients send
 and fetch model files through MLflow, so they need no access to the volume.
 
+Docker keeps at most 100 MB of logs per container, with its
+[`local` log driver](https://docs.docker.com/engine/logging/drivers/local/). The playbook sets this in
+`/etc/docker/daemon.json` and restarts Docker when the file changes, before it starts the services. As Docker's
+[logging guide](https://docs.docker.com/engine/logging/configure/) says, the change reaches only containers created
+after it. So when you change `roles/docker/files/daemon.json`, run the playbook, then recreate the running containers
+in the VM, the model service's too:
+
+```bash
+for d in /opt/platform/{nginx,postgres,keycloak,mlflow} ~/model-service; do (cd "$d" && sudo docker compose up --detach --force-recreate --wait); done
+```
+
 ## Working on it
 
 You need pre-commit. Install the git hooks once after cloning:
