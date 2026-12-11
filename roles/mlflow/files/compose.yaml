@@ -28,7 +28,7 @@ services:
       HOME: /tmp
       PGPASSFILE: /run/secrets/pgpass
       # Background jobs run MLflow's GenAI features, which the platform doesn't use. Their eight worker processes
-      # took about 2 GiB of memory.
+      # use about 2 GiB of memory.
       MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
       # MLflow 3 sends usage data to its developers by default.
       MLFLOW_DISABLE_TELEMETRY: "true"
