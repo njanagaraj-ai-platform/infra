@@ -73,6 +73,9 @@ The reply is JSON, with the token in `access_token`. It lasts 5 minutes.
 
 MLflow is at https://mlflow.localhost:8443. It has no sign-in yet, so it is only reachable from your Mac.
 
+The model API is at https://api.localhost:8443, once you start it from the
+[model-service](https://github.com/njanagaraj-ai-platform/model-service) repo.
+
 To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete platform`.
 
 Lima copies `lima/platform.yaml` when it creates the VM, so a later change to the file doesn't reach a VM that already
@@ -97,6 +100,8 @@ Postgres, Keycloak and MLflow publish no ports. Other containers on the `platfor
 `postgres_databases` in `vars.yml`.
 nginx passes the requests for `auth.localhost` to Keycloak at `keycloak:8080`. It passes only the paths Keycloak's
 [reverse proxy guide](https://www.keycloak.org/server/reverseproxy) says to expose, plus the admin console.
+It passes the requests for `api.localhost` to the model service at `model-service:8000`, except `/metrics`, which
+only Prometheus reads, inside Docker.
 
 MLflow keeps runs in its Postgres database and model files in the `mlflow_artifacts` Docker volume. Clients send
 and fetch model files through MLflow, so they need no access to the volume.
