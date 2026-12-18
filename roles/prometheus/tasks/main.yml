@@ -1,0 +1,43 @@
+- name: Create the Prometheus folders
+  ansible.builtin.file:
+    path: "{{ prometheus_dir }}/{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: ["", config]
+
+# A change here makes "Start Prometheus" recreate the containers, so it needs no handler.
+- name: Copy the Compose file
+  ansible.builtin.copy:
+    src: compose.yaml
+    dest: "{{ prometheus_dir }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Copy the Prometheus config
+  ansible.builtin.copy:
+    src: config/prometheus.yml
+    dest: "{{ prometheus_dir }}/config/prometheus.yml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Prometheus
+
+# Test the new config in a throwaway container, so a broken config fails the run before Prometheus starts with it.
+- name: Check the Prometheus config
+  community.docker.docker_compose_v2_run:
+    project_src: "{{ prometheus_dir }}"
+    service: prometheus
+    entrypoint: promtool
+    command: check config /etc/prometheus/prometheus.yml
+    cleanup: true
+  changed_when: false
+
+- name: Start Prometheus
+  community.docker.docker_compose_v2:
+    project_src: "{{ prometheus_dir }}"
+    state: present
+    wait: true
+    wait_timeout: 60

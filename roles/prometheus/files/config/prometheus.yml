@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+
+# Prometheus finds each target by its name on the platform network.
+scrape_configs:
+  - job_name: nginx
+    static_configs:
+      - targets: [nginx-exporter:9113]
+  # Its /metrics is hidden from the site, so only containers on the platform network read it.
+  - job_name: model-service
+    static_configs:
+      - targets: [model-service:8000]
