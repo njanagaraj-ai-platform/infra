@@ -6,18 +6,16 @@ server later.
 | Service | What it does |
 |---|---|
 | nginx | Serves every site over HTTPS. The only way in |
-| Keycloak and Postgres | Tokens for the model API, and later sign-in for Grafana. Postgres also holds MLflow's runs |
+| Keycloak and Postgres | Tokens for the model API, and sign-in for Grafana. Postgres also holds MLflow's runs |
 | MLflow | Tracks training runs and models |
 | Prometheus | Collects metrics from nginx and the model service |
-| Grafana | Dashboards. Planned |
-
-Grafana comes next, in [#5](https://github.com/njanagaraj-ai-platform/infra/issues/5).
+| Grafana | Dashboards of those metrics, with sign-in through Keycloak |
 
 ## How it connects
 
 - `training` logs its runs and models to MLflow.
 - `model-service` loads models from MLflow and accepts only Keycloak tokens.
-- Prometheus collects metrics from nginx and the model service.
+- Prometheus collects metrics from nginx and the model service, and Grafana shows them.
 
 ## Run it locally
 
@@ -59,16 +57,26 @@ clipboard without showing it:
 ansible-vault view inventory/group_vars/local/vault.yml | awk -F'"' '/^vault_keycloak_admin_password:/ {printf "%s", $2}' | pbcopy
 ```
 
-Keycloak's `platform` realm has one client, `model-api-client`. Programs use its ID and secret to get a token, with
+Keycloak's `platform` realm has two clients. Programs use `model-api-client`'s ID and secret to get a token, with
 the client credentials grant, and send the token with each request to the model API. The token's audience is
 `model-api`, which the model API checks. The
 [model-service README](https://github.com/njanagaraj-ai-platform/model-service#call-it) shows how to get a token and
-call the API.
+call the API. People sign in to Grafana through the `grafana` client.
 
 MLflow is at https://mlflow.localhost:8443. It has no sign-in yet, so it is only reachable from your Mac.
 
 The model API is at https://api.localhost:8443, once you start it from the
 [model-service](https://github.com/njanagaraj-ai-platform/model-service) repo.
+
+Grafana is at https://grafana.localhost:8443. Choose **Sign in with Keycloak**. Grafana's own login form, sign-up and
+basic auth are off. Members of Keycloak's `admins` group are Grafana admins, and everyone else can only view. The
+realm has one test user, `alice`, in `admins`. This copies her password to your clipboard:
+
+```bash
+ansible-vault view inventory/group_vars/local/vault.yml | awk -F'"' '/^vault_keycloak_test_user_password:/ {printf "%s", $2}' | pbcopy
+```
+
+The **Model API** dashboard shows the model service's requests, errors and response times.
 
 To stop the VM, run `limactl stop platform`. To delete it, run `limactl delete platform`.
 
@@ -89,9 +97,9 @@ The playbook makes the site certificate on your Mac and copies only that certifi
 root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
 127.0.0.1.
 
-Postgres, Keycloak and MLflow publish no ports. Other containers on the `platform` Docker network reach Postgres at
-`postgres:5432` and MLflow at `http://mlflow:5000`. Each service gets its own database and login role, listed in
-`postgres_databases` in `vars.yml`.
+Postgres, Keycloak, MLflow, Prometheus and Grafana publish no ports. Other containers on the `platform` Docker network
+reach Postgres at `postgres:5432` and MLflow at `http://mlflow:5000`. Each service gets its own database and login role,
+listed in `postgres_databases` in `vars.yml`.
 
 nginx passes the requests for `auth.localhost` to Keycloak at `keycloak:8080`. It passes only the paths Keycloak's
 [reverse proxy guide](https://www.keycloak.org/server/reverseproxy) says to expose, plus the admin console.
@@ -99,7 +107,7 @@ It passes the requests for `api.localhost` to the model service at `model-servic
 only Prometheus reads, inside Docker.
 
 Prometheus collects metrics every 15 seconds, and deletes them after 15 days or once they take 1 GB. It publishes no
-port, and Grafana will read from it inside Docker. nginx has no Prometheus endpoint of its own, so the official
+port, and Grafana reads from it inside Docker. nginx has no Prometheus endpoint of its own, so the official
 [NGINX Prometheus Exporter](https://github.com/nginx/nginx-prometheus-exporter) reads nginx's
 [status page](https://nginx.org/en/docs/http/ngx_http_stub_status_module.html) on port 8080, which nginx serves only
 on the platform network. To see whether Prometheus reaches both, run this in the VM, from `/opt/platform/prometheus`:
@@ -109,6 +117,11 @@ sudo docker compose exec prometheus wget -qO- http://localhost:9090/api/v1/targe
 ```
 
 Each target should show `"health":"up"`. The model service shows `down` until you start it.
+
+nginx passes the requests for `grafana.localhost` to Grafana at `grafana:3000`. Grafana keeps its users and settings
+in the `grafana_data` Docker volume. It loads the Prometheus connection and the dashboards from `roles/grafana/files/`,
+and checks the dashboards for changes every 10 seconds. Change a dashboard in its file. Grafana can't save changes
+made in the browser back to the file, so it doesn't let you save them.
 
 MLflow keeps runs in its Postgres database and model files in the `mlflow_artifacts` Docker volume. Clients send
 and fetch model files through MLflow, so they need no access to the volume.
@@ -121,7 +134,7 @@ after it. So when you change `roles/docker/files/daemon.json`, run the playbook,
 in the VM, the model service's too:
 
 ```bash
-for d in /opt/platform/{nginx,postgres,keycloak,mlflow,prometheus} ~/model-service; do (cd "$d" && sudo docker compose up --detach --force-recreate --wait); done
+for d in /opt/platform/{nginx,postgres,keycloak,mlflow,prometheus,grafana} ~/model-service; do (cd "$d" && sudo docker compose up --detach --force-recreate --wait); done
 ```
 
 ## Working on it
@@ -140,11 +153,11 @@ where the playbook uses it, as the
 suggest. Change a secret with `ansible-vault edit inventory/group_vars/local/vault.yml`. Make each new password with
 `openssl rand -hex 32`. Hex needs no escaping in any file the playbook writes.
 
-The realm comes from `roles/keycloak/templates/platform-realm.json.j2`. Ansible fills in the client secret from the
-vault, and Keycloak imports the file when it starts. As Keycloak's
-[import guide](https://www.keycloak.org/server/importExport) says, it skips the import if the realm already exists. So
-a change to the file, or to the client secret, doesn't reach a running realm. Delete the realm in the admin console,
-then run the playbook and restart Keycloak in the VM, from `/opt/platform/keycloak`:
+The realm comes from `roles/keycloak/templates/platform-realm.json.j2`. Ansible fills in the client secrets and
+`alice`'s password from the vault, and Keycloak imports the file when it starts. As Keycloak's [import
+guide](https://www.keycloak.org/server/importExport) says, it skips the import if the realm already exists. So a change
+to the file, or to a secret in it, doesn't reach a running realm. Delete the realm in the admin console, then run the
+playbook and restart Keycloak in the VM, from `/opt/platform/keycloak`:
 
 ```bash
 sudo docker compose restart
