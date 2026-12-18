@@ -1,0 +1,11 @@
+apiVersion: 1
+
+# Grafana loads every dashboard in this folder, and checks it for changes every 10 seconds. Change a dashboard in its
+# file, because Grafana can't save changes made in the browser back to it.
+providers:
+  - name: platform
+    type: file
+    allowUiUpdates: false
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards
