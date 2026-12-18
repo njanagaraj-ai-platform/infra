@@ -1,0 +1,48 @@
+# KICS flags the data volume as shared, though only Prometheus uses it.
+# kics-scan disable=8c978947-0ff6-485c-b0c2-0bfca6026466
+services:
+  prometheus:
+    # yamllint disable-line rule:line-length
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Delete data after 15 days, or sooner once it takes 1 GB, so it can't fill the disk.
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      # A folder, not the file. Ansible replaces the file with a new one, and a single-file mount would keep the old.
+      - ./config:/etc/prometheus:ro
+      - data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    # No ports. Grafana will reach Prometheus at prometheus:9090 over the platform network.
+    networks: [platform]
+
+  # nginx has no Prometheus endpoint of its own. The exporter reads nginx's status page and serves it as metrics.
+  # Its image holds only the exporter, with nothing to run a health check. Prometheus shows whether it answers.
+  # kics-scan ignore-line
+  nginx-exporter:
+    # yamllint disable-line rule:line-length
+    image: nginx/nginx-prometheus-exporter:1.5.4@sha256:a29a3292b9b539cdc21fae4d7d143fa337341e5891fd619c328086850b85cfbc
+    command: [--nginx.scrape-uri=http://nginx:8080/stub_status]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [platform]
+
+volumes:
+  data:
+
+# nginx's Compose project creates this network.
+networks:
+  platform:
+    external: true

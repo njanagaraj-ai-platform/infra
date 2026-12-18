@@ -1,0 +1,6 @@
+# SIGHUP makes Prometheus reload its config without a restart, so it keeps collecting. The tasks run promtool first.
+- name: Reload Prometheus
+  community.docker.docker_compose_v2_exec:
+    project_src: "{{ prometheus_dir }}"
+    service: prometheus
+    command: kill -HUP 1

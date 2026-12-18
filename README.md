@@ -8,17 +8,16 @@ server later.
 | nginx | Serves every site over HTTPS. The only way in |
 | Keycloak and Postgres | Tokens for the model API, and later sign-in for Grafana. Postgres also holds MLflow's runs |
 | MLflow | Tracks training runs and models |
-| Prometheus and Grafana | Metrics and dashboards. Planned |
+| Prometheus | Collects metrics from nginx and the model service |
+| Grafana | Dashboards. Planned |
 
-nginx, Keycloak, Postgres and MLflow run today. Prometheus and Grafana come next, in
-[#6](https://github.com/njanagaraj-ai-platform/infra/issues/6) and
-[#5](https://github.com/njanagaraj-ai-platform/infra/issues/5).
+Grafana comes next, in [#5](https://github.com/njanagaraj-ai-platform/infra/issues/5).
 
 ## How it connects
 
 - `training` logs its runs and models to MLflow.
 - `model-service` loads models from MLflow and accepts only Keycloak tokens.
-- Prometheus will collect metrics from nginx and the model service.
+- Prometheus collects metrics from nginx and the model service.
 
 ## Run it locally
 
@@ -97,7 +96,19 @@ Postgres, Keycloak and MLflow publish no ports. Other containers on the `platfor
 nginx passes the requests for `auth.localhost` to Keycloak at `keycloak:8080`. It passes only the paths Keycloak's
 [reverse proxy guide](https://www.keycloak.org/server/reverseproxy) says to expose, plus the admin console.
 It passes the requests for `api.localhost` to the model service at `model-service:8000`, except `/metrics`, which
-only Prometheus will read, inside Docker.
+only Prometheus reads, inside Docker.
+
+Prometheus collects metrics every 15 seconds, and deletes them after 15 days or once they take 1 GB. It publishes no
+port, and Grafana will read from it inside Docker. nginx has no Prometheus endpoint of its own, so the official
+[NGINX Prometheus Exporter](https://github.com/nginx/nginx-prometheus-exporter) reads nginx's
+[status page](https://nginx.org/en/docs/http/ngx_http_stub_status_module.html) on port 8080, which nginx serves only
+on the platform network. To see whether Prometheus reaches both, run this in the VM, from `/opt/platform/prometheus`:
+
+```bash
+sudo docker compose exec prometheus wget -qO- http://localhost:9090/api/v1/targets
+```
+
+Each target should show `"health":"up"`. The model service shows `down` until you start it.
 
 MLflow keeps runs in its Postgres database and model files in the `mlflow_artifacts` Docker volume. Clients send
 and fetch model files through MLflow, so they need no access to the volume.
@@ -110,7 +121,7 @@ after it. So when you change `roles/docker/files/daemon.json`, run the playbook,
 in the VM, the model service's too:
 
 ```bash
-for d in /opt/platform/{nginx,postgres,keycloak,mlflow} ~/model-service; do (cd "$d" && sudo docker compose up --detach --force-recreate --wait); done
+for d in /opt/platform/{nginx,postgres,keycloak,mlflow,prometheus} ~/model-service; do (cd "$d" && sudo docker compose up --detach --force-recreate --wait); done
 ```
 
 ## Working on it

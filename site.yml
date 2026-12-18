@@ -9,3 +9,4 @@
     # After postgres, which creates their databases.
     - keycloak
     - mlflow
+    - prometheus
