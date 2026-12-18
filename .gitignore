@@ -8,3 +8,7 @@
 .certs/
 # ansible-lint cache.
 .ansible/
+# OpenTofu's providers and encrypted state. The import blocks can rebuild the state.
+.terraform/
+*.tfstate
+*.tfstate.*

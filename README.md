@@ -92,6 +92,7 @@ exists. Stop the VM, make the same change with `limactl edit platform`, then sta
 | `roles/` | One role per service. Each role holds its tasks and the files it deploys, as the [Ansible docs](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_reuse_roles.html) lay out roles. Each role puts its files in `/opt/platform/<role>/` on the host |
 | `inventory/` | The hosts to set up. Today that's only the Lima VM, in the `local` group. `group_vars/local/` holds its variables, with secrets encrypted in `vault.yml` |
 | `vault-pass-client.sh` | Gives Ansible the vault password from your Keychain |
+| `tofu/github/` | The settings of the org's public repos on GitHub, as [OpenTofu](https://opentofu.org/docs/) code |
 
 The playbook makes the site certificate on your Mac and copies only that certificate and its key to the VM. mkcert's
 root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
@@ -176,9 +177,37 @@ sudo docker compose run --rm mlflow mlflow db upgrade postgresql://mlflow@postgr
 The vault file is encrypted with the repo owner's vault password, so a fresh clone can't decrypt it. Make your own.
 Delete the file, run `ansible-vault create` on the same path, and set each `vault_` variable that `vars.yml` uses.
 
+## GitHub settings
+
+`tofu/github/` holds the settings of the org's public repos: how PRs merge, Dependabot, secret scanning, and the
+ruleset that protects each `main`, with the checks a PR must pass. OpenTofu is the open-source fork of Terraform. You
+need to own the org and be signed in with `gh auth login`. Install OpenTofu once:
+
+```bash
+brew install opentofu
+```
+
+From `tofu/github/`, see how GitHub differs from the code. This changes nothing, and it also shows any setting someone
+changed by hand:
+
+```bash
+export GITHUB_TOKEN=$(gh auth token) TF_VAR_state_passphrase=$(../../vault-pass-client.sh)
+tofu init
+tofu plan
+```
+
+To change a setting, edit it here and open a PR. After the merge, `tofu apply` shows the plan again and asks before it
+changes GitHub.
+
+OpenTofu records what it manages in `terraform.tfstate`. The file stays on your Mac,
+[encrypted](https://opentofu.org/docs/language/state/encryption/) with the vault password, and git ignores it. If you
+lose it, the next `tofu apply` imports the repos and rulesets again and changes nothing on GitHub.
+
+GitHub lets you change the org's two-factor rule only in its settings page, so each plan just warns if it's off.
+
 ## Checks
 
 CI runs pre-commit on every push and PR. It runs yamllint, ansible-lint and two security scanners. zizmor checks the
-workflows and Dependabot config, and KICS checks the Ansible and Compose files. CI also runs gitleaks over the whole
-git history. Actions are pinned by commit SHA, and images by digest. The workflow token can only read. Dependabot
-keeps the actions and images up to date.
+workflows and Dependabot config, and KICS checks the Ansible, Compose and OpenTofu files. CI also runs `tofu validate`,
+and gitleaks over the whole git history. Actions are pinned by commit SHA, and images by digest. The workflow token can
+only read. Dependabot keeps the actions, images and OpenTofu provider up to date.
