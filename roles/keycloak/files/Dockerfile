@@ -1,12 +1,12 @@
 # Bake the build-time options into the image, so `start --optimized` skips the build and the filesystem can be
 # read-only. compose.yaml has the healthcheck KICS wants here.
 # kics-scan disable=b03a748a-542d-44f4-bb86-9199ab4fd2d5
-FROM quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222 AS builder
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS builder
 ENV KC_DB=postgres
 ENV KC_HEALTH_ENABLED=true
 RUN /opt/keycloak/bin/kc.sh build
 
-FROM quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 # The image's keycloak user. Its group is root, gid 0, which lets it read the secret file.
 USER 1000
