@@ -1,5 +1,5 @@
 version: 2
-# Each ecosystem waits a week before proposing a new release, so a hijacked one is likely caught first.
+# Updates wait a week after a release, so a hijacked one is likely caught first. The docker entry says which don't.
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -14,7 +14,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  # Keycloak and MLflow build from Dockerfiles, so their base images need this ecosystem too.
+  # Keycloak and MLflow build from Dockerfiles, so their base images need this ecosystem too. They skip the wait,
+  # because Dependabot has no verified release dates for quay.io and ghcr.io. Check the date before merging.
   - package-ecosystem: docker
     directories:
       - /roles/*/files
