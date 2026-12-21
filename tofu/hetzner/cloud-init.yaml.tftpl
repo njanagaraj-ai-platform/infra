@@ -1,0 +1,8 @@
+#cloud-config
+# Installs Tailscale from its own apt repository and joins your network. Nothing else can reach the server.
+runcmd:
+  - curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+  - curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
+  - apt-get update
+  - apt-get install --yes tailscale
+  - [tailscale, up, "--auth-key=${tailscale_auth_key}"]

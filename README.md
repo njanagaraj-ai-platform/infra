@@ -93,6 +93,7 @@ exists. Stop the VM, make the same change with `limactl edit platform`, then sta
 | `inventory/` | The hosts to set up. Today that's only the Lima VM, in the `local` group. `group_vars/local/` holds its variables, with secrets encrypted in `vault.yml` |
 | `vault-pass-client.sh` | Gives Ansible the vault password from your Keychain |
 | `tofu/github/` | The settings of the org's public repos on GitHub, as [OpenTofu](https://opentofu.org/docs/) code |
+| `tofu/hetzner/` | A short-lived cloud server at Hetzner, as OpenTofu code |
 
 The playbook makes the site certificate on your Mac and copies only that certificate and its key to the VM. mkcert's
 root key never leaves your Mac. The VM shares no folders with the Mac, and only port 8443 reaches the Mac, on
@@ -205,9 +206,53 @@ lose it, the next `tofu apply` imports the repos and rulesets again and changes 
 
 GitHub lets you change the org's two-factor rule only in its settings page, so each plan just warns if it's off.
 
+## Cloud test server
+
+`tofu/hetzner/` creates a server at Hetzner for a short test, and deletes it afterwards. Its firewall blocks every
+connection from the internet. On first boot the server joins your [Tailscale](https://tailscale.com/kb/1293/cloud-init)
+network, a private network between your own devices, and you reach it only from there. The playbook can't set this
+server up yet. [#39](https://github.com/njanagaraj-ai-platform/infra/issues/39) tracks that.
+
+The default size, `cpx32`, has 8 GB of memory and cost about €0.05 an hour before VAT in December 2026. Hetzner
+[bills for a server](https://docs.hetzner.com/cloud/billing/faq) until you delete it, even while it's switched off, and
+rounds up to a full hour.
+
+You need OpenTofu, a Hetzner Cloud project, and Tailscale on your Mac. In the Tailscale app, turn off **Allow incoming
+connections**, so the server can't connect to your Mac. Then make two secrets:
+
+- In the Hetzner project, an API token that can read and write.
+- In Tailscale's admin console, an [auth key](https://tailscale.com/kb/1085/auth-keys) that isn't reusable, is
+  ephemeral and expires after a day. Tailscale then drops the server from your network soon after you delete it. Each
+  new server needs a new key.
+
+Save them in your Keychain. Each command asks for the secret, so it stays out of your shell history:
+
+```bash
+security add-generic-password -U -a "$USER" -s ai-platform-lab-hetzner -w
+security add-generic-password -U -a "$USER" -s ai-platform-lab-tailscale -w
+```
+
+From `tofu/hetzner/`, see what OpenTofu would create. This creates nothing:
+
+```bash
+export HCLOUD_TOKEN=$(security find-generic-password -a "$USER" -s ai-platform-lab-hetzner -w)
+export TF_VAR_tailscale_auth_key=$(security find-generic-password -a "$USER" -s ai-platform-lab-tailscale -w)
+export TF_VAR_ssh_public_key=$(cat ~/.ssh/id_ed25519.pub)
+export TF_VAR_state_passphrase=$(../../vault-pass-client.sh)
+tofu init
+tofu plan
+```
+
+`tofu apply` creates the server, and you start paying. After a minute or two, sign in with `ssh root@platform`. If
+Hetzner has no `cpx32` left, pick another size with 8 GB, such as `-var server_type=cx33`.
+
+`tofu destroy` deletes the server and its IP addresses, and you stop paying. Check in Hetzner's console that the
+project is empty. If you lose `terraform.tfstate`, delete the server there instead.
+
 ## Checks
 
 CI runs pre-commit on every push and PR. It runs yamllint, ansible-lint and two security scanners. zizmor checks the
 workflows and Dependabot config, and KICS checks the Ansible, Compose and OpenTofu files. CI also runs `tofu validate`,
-and gitleaks over the whole git history. Actions are pinned by commit SHA, and images by digest. The workflow token can
-only read. Dependabot keeps the actions, images and OpenTofu provider up to date.
+the tests in `tofu/hetzner/`, which use a fake Hetzner, and gitleaks over the whole git history. Actions are pinned by
+commit SHA, and images by digest. The workflow token can only read. Dependabot keeps the actions, images and OpenTofu
+providers up to date.
