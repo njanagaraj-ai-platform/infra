@@ -218,7 +218,11 @@ tofu plan
 ```
 
 To change a setting, edit it here and open a PR. After the merge, `tofu apply` shows the plan again and asks before it
-changes GitHub.
+changes GitHub. When you're done, clear the secrets from your terminal, or every program you start from it can read them:
+
+```bash
+unset GITHUB_TOKEN TF_VAR_state_passphrase
+```
 
 OpenTofu records what it manages in `terraform.tfstate`. The file stays on your Mac,
 [encrypted](https://opentofu.org/docs/language/state/encryption/) with the vault password, and git ignores it. If you

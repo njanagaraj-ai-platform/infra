@@ -8,7 +8,7 @@ locals {
     }
     infra = {
       description = "Ansible playbook for the local platform VM: nginx, Keycloak, MLflow, Prometheus and Grafana"
-      checks      = ["pre-commit", "gitleaks"]
+      checks      = ["pre-commit", "gitleaks", "tofu (github)", "tofu (hetzner)"]
       ruleset_id  = 28930293
     }
     training = {
