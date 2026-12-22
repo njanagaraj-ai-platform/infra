@@ -1,7 +1,7 @@
 # infra
 
-Deploys AI Platform Lab's shared services with Ansible: to a Lima VM on your Mac for local development, and to a cloud
-server later.
+Deploys AI Platform Lab's shared services with Ansible: to a Lima VM on your computer for local development, and to a
+cloud server later.
 
 | Service | What it does |
 |---|---|
@@ -85,8 +85,9 @@ exists. Stop the VM, make the same change with `limactl edit platform`, then sta
 
 ## On Linux
 
-The commands in this README are for a Mac. On Linux, install the same tools with Homebrew, and `secret-tool` and
-`wl-copy` with your package manager. Then swap these commands:
+The commands in this README are for a Mac. On Linux, install the same tools with Homebrew, plus `qemu`, which
+[Lima needs](https://lima-vm.io/docs/installation/) there. Install `secret-tool` and `wl-copy` with your package
+manager. Then swap these commands:
 
 | On a Mac | On Linux |
 |---|---|
@@ -96,8 +97,17 @@ The commands in this README are for a Mac. On Linux, install the same tools with
 | `pbcopy` | `wl-copy` |
 
 `secret-tool` keeps secrets in your desktop's keyring, such as GNOME Keyring, KWallet or KeePassXC, so the keyring must
-be on. `mkcert -install` also needs `certutil`, as [mkcert's README](https://github.com/FiloSottile/mkcert#linux) says.
-To refuse incoming Tailscale connections, run `sudo tailscale up --shields-up`. The Lima VM has only run on a Mac.
+be on. To refuse incoming Tailscale connections, run `sudo tailscale up --shields-up`.
+
+`mkcert -install` also needs `certutil`, as [mkcert's README](https://github.com/FiloSottile/mkcert#linux) says. It
+can't reach a browser from Flathub. In that browser's certificate settings, import `rootCA.pem` as an authority that can
+identify websites. `mkcert -CAROOT` prints the folder it is in. Never import or share `rootCA-key.pem`, next to it.
+
+The VM takes 8 GiB of memory. On a computer with 16 GB, give it 5 GiB when you create it:
+
+```bash
+limactl start --name platform --memory 5 lima/platform.yaml
+```
 
 ## Layout
 
