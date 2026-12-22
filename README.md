@@ -95,9 +95,9 @@ The commands in this README are for a Mac. On Linux, install the same tools with
 | `security find-generic-password -a "$USER" -s <name> -w` | `secret-tool lookup service <name> account "$USER"` |
 | `pbcopy` | `wl-copy` |
 
-`secret-tool` keeps secrets in your desktop's keyring, such as GNOME Keyring or KWallet, so the keyring must be on.
-`mkcert -install` also needs `certutil`, as [mkcert's README](https://github.com/FiloSottile/mkcert#linux) says. The
-Lima VM has only run on a Mac.
+`secret-tool` keeps secrets in your desktop's keyring, such as GNOME Keyring, KWallet or KeePassXC, so the keyring must
+be on. `mkcert -install` also needs `certutil`, as [mkcert's README](https://github.com/FiloSottile/mkcert#linux) says.
+To refuse incoming Tailscale connections, run `sudo tailscale up --shields-up`. The Lima VM has only run on a Mac.
 
 ## Layout
 
@@ -106,7 +106,7 @@ Lima VM has only run on a Mac.
 | `lima/platform.yaml` | The local VM |
 | `site.yml` | The playbook. It runs the roles in `roles/` |
 | `roles/` | One role per service. Each role holds its tasks and the files it deploys, as the [Ansible docs](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_reuse_roles.html) lay out roles. Each role puts its files in `/opt/platform/<role>/` on the host |
-| `inventory/` | The hosts to set up. Today that's only the Lima VM, in the `local` group. `group_vars/local/` holds its variables, with secrets encrypted in `vault.yml` |
+| `inventory/` | The hosts to set up. `hosts.yml` holds only the Lima VM, in the `local` group, and `cloud.yml` only the cloud test server, in the `cloud` group. `group_vars/` holds the variables they share in `all/`, and each group's secrets in its own encrypted `vault.yml` |
 | `vault-pass-client.sh` | Gives Ansible the vault password from your Keychain, or your keyring on Linux |
 | `tofu/github/` | The settings of the org's public repos on GitHub, as [OpenTofu](https://opentofu.org/docs/) code |
 | `tofu/hetzner/` | A short-lived cloud server at Hetzner, as OpenTofu code |
@@ -165,7 +165,7 @@ pre-commit install
 
 Secrets, such as database passwords, live in `inventory/group_vars/<group>/vault.yml`, encrypted with
 [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html). Only encrypted secrets go in git, and
-gitleaks checks each commit for plain ones. Each secret's name starts with `vault_`, and `vars.yml` next to it says
+gitleaks checks each commit for plain ones. Each secret's name starts with `vault_`, and `group_vars/all/vars.yml` says
 where the playbook uses it, as the
 [Ansible tips](https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html#keep-vaulted-variables-safely-visible)
 suggest. Change a secret with `ansible-vault edit inventory/group_vars/local/vault.yml`. Make each new password with
@@ -191,7 +191,7 @@ the VM, from `/opt/platform/mlflow`:
 sudo docker compose run --rm mlflow mlflow db upgrade postgresql://mlflow@postgres/mlflow
 ```
 
-The vault file is encrypted with the repo owner's vault password, so a fresh clone can't decrypt it. Make your own.
+The vault files are encrypted with the repo owner's vault passwords, so a fresh clone can't decrypt them. Make your own.
 Delete the file, run `ansible-vault create` on the same path, and set each `vault_` variable that `vars.yml` uses.
 
 ## GitHub settings
@@ -226,8 +226,8 @@ GitHub lets you change the org's two-factor rule only in its settings page, so e
 
 `tofu/hetzner/` creates a server at Hetzner for a short test, and deletes it afterwards. Its firewall blocks every
 connection from the internet. On first boot the server joins your [Tailscale](https://tailscale.com/kb/1293/cloud-init)
-network, a private network between your own devices, and you reach it only from there. The playbook can't set this
-server up yet. [#39](https://github.com/njanagaraj-ai-platform/infra/issues/39) tracks that.
+network, a private network between your own devices, and you reach it only from there.
+[#39](https://github.com/njanagaraj-ai-platform/infra/issues/39) tracks the first test.
 
 The default size, `cpx32`, has 8 GB of memory and cost about €0.05 an hour before VAT in December 2026. Hetzner
 [bills for a server](https://docs.hetzner.com/cloud/billing/faq) until you delete it, even while it's switched off, and
@@ -261,6 +261,17 @@ tofu plan
 
 `tofu apply` creates the server, and you start paying. After a minute or two, sign in with `ssh root@platform`. If
 Hetzner has no `cpx32` left, pick another size with 8 GB, such as `-var server_type=cx33`.
+
+Then set the server up from the repo's main folder. `inventory/cloud.yml` holds only this server, so the playbook never
+runs on the local VM at the same time:
+
+```bash
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/cloud.yml site.yml
+```
+
+Each new server has a new SSH host key. If SSH warns that the key changed, remove the old one with
+`ssh-keygen -R platform`.
 
 `tofu destroy` deletes the server and its IP addresses, and you stop paying. Check in Hetzner's console that the
 project is empty. If you lose `terraform.tfstate`, delete the server there instead.
