@@ -26,13 +26,16 @@ jobs:
         env:
           ANSIBLE_VAULT_PASSWORD_FILE: ${{ runner.temp }}/vault-pass
 
-  # Checks the files only. It has no token, so it can't read or change GitHub's settings.
+  # Checks the files only. It has no tokens, so it can't change GitHub's settings or create a server.
   tofu:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    strategy:
+      matrix:
+        folder: [github, hetzner]
     defaults:
       run:
-        working-directory: tofu/github
+        working-directory: tofu/${{ matrix.folder }}
     env:
       TF_VAR_state_passphrase: dummy-because-ci-has-no-state
     steps:
@@ -42,9 +45,11 @@ jobs:
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4  # v2.0.2
         with:
           tofu_version: 1.13.11
-      - run: tofu fmt -check
+      - run: tofu fmt -check -recursive
       - run: tofu init -backend=false -lockfile=readonly
       - run: tofu validate
+      # Only hetzner has tests. They use a fake Hetzner.
+      - run: tofu test
 
   gitleaks:
     runs-on: ubuntu-24.04

@@ -24,7 +24,8 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: opentofu
-    directory: /tofu/github
+    directories:
+      - /tofu/*
     schedule:
       interval: weekly
     cooldown:
