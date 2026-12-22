@@ -194,6 +194,10 @@ sudo docker compose run --rm mlflow mlflow db upgrade postgresql://mlflow@postgr
 The vault files are encrypted with the repo owner's vault passwords, so a fresh clone can't decrypt them. Make your own.
 Delete the file, run `ansible-vault create` on the same path, and set each `vault_` variable that `vars.yml` uses.
 
+`vault-pass-client.sh` reads one vault password per computer. The repo owner runs the local VM from one computer and the
+cloud server from another, so the two files have different passwords. To run both from one computer, encrypt both files
+with the same password.
+
 ## GitHub settings
 
 `tofu/github/` holds the settings of the org's public repos: how PRs merge, Dependabot, secret scanning, and the
@@ -270,11 +274,25 @@ ansible-galaxy collection install -r requirements.yml
 ansible-playbook -i inventory/cloud.yml site.yml
 ```
 
+nginx listens only on 127.0.0.1 on the server too. To open the sites, stop the local VM, which uses the same port, and
+leave this tunnel running:
+
+```bash
+ssh -N -L 8443:127.0.0.1:8443 root@platform
+```
+
+The addresses are then the same as for the local VM, such as https://grafana.localhost:8443.
+
 Each new server has a new SSH host key. If SSH warns that the key changed, remove the old one with
 `ssh-keygen -R platform`.
 
 `tofu destroy` deletes the server and its IP addresses, and you stop paying. Check in Hetzner's console that the
-project is empty. If you lose `terraform.tfstate`, delete the server there instead.
+project is empty. If you lose `terraform.tfstate`, delete the server there instead. Then clear the secrets from your
+terminal, or every program you start from it can read them:
+
+```bash
+unset HCLOUD_TOKEN TF_VAR_tailscale_auth_key TF_VAR_state_passphrase
+```
 
 ## Checks
 
