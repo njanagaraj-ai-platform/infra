@@ -1,0 +1,7 @@
+all:
+  children:
+    cloud:
+      hosts:
+        # The server from tofu/hetzner/, by its name on your Tailscale network.
+        platform:
+          ansible_user: root
