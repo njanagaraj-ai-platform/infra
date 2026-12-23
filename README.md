@@ -109,6 +109,41 @@ The VM takes 8 GiB of memory. On a computer with 16 GB, give it 5 GiB when you c
 limactl start --name platform --memory 5 lima/platform.yaml
 ```
 
+## Sign in with Microsoft Entra ID
+
+This is optional. Without it, people sign in to Grafana as `alice`. With it, Keycloak's sign-in page also offers
+**Microsoft Entra ID**, through Keycloak's
+[identity brokering](https://www.keycloak.org/docs/latest/server_admin/index.html#_identity_broker_oidc). Members of one
+Entra group get Keycloak's `admins` group, and so Grafana's Admin role. Everyone else in the tenant can only view.
+
+Use a personal Entra tenant, never an employer's. A free Azure account comes with one. In the
+[Entra admin center](https://entra.microsoft.com):
+
+1. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) for a single
+   tenant. Under **Authentication**, add this redirect address, of type **Web**:
+   `https://auth.localhost:8443/realms/platform/broker/entra/endpoint`
+2. Under **Token configuration**, add a
+   [groups claim](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims) for **Security groups**.
+3. Create a security group for the admins and add its members.
+4. Under **Certificates & secrets**, make a client secret and copy its **Value**. Entra shows it only once, and it
+   expires, so note the date.
+
+Then run `ansible-vault edit inventory/group_vars/local/vault.yml` and add the four values:
+
+```yaml
+vault_keycloak_entra_tenant_id: "<Directory (tenant) ID>"
+vault_keycloak_entra_client_id: "<Application (client) ID>"
+vault_keycloak_entra_client_secret: "<the client secret's Value>"
+vault_keycloak_entra_admin_group_id: "<the group's Object ID>"
+```
+
+Run the playbook. A new realm gets the provider when Keycloak imports it. If the realm already exists, bring the change
+in as [Working on it](#working-on-it) says. To keep the realm's users, use a
+[partial import](https://www.keycloak.org/server/importExport#_importing_and_exporting_by_using_the_admin_console) of
+`identityProviders` and `identityProviderMappers` instead.
+
+Keycloak checks the group at every sign-in, so a change in Entra applies the next time the person signs in.
+
 ## Layout
 
 | Path | What it holds |

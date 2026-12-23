@@ -13,6 +13,12 @@ keycloak_model_api_client_secret: "{{ vault_keycloak_model_api_client_secret }}"
 keycloak_grafana_client_secret: "{{ vault_grafana_client_secret }}"
 keycloak_test_user_password: "{{ vault_keycloak_test_user_password }}"
 
+# Sign-in with Microsoft Entra ID. A vault without these leaves it off.
+keycloak_entra_tenant_id: "{{ vault_keycloak_entra_tenant_id | default('') }}"
+keycloak_entra_client_id: "{{ vault_keycloak_entra_client_id | default('') }}"
+keycloak_entra_client_secret: "{{ vault_keycloak_entra_client_secret | default('') }}"
+keycloak_entra_admin_group_id: "{{ vault_keycloak_entra_admin_group_id | default('') }}"
+
 mlflow_db_password: "{{ vault_mlflow_db_password }}"
 
 grafana_client_secret: "{{ vault_grafana_client_secret }}"

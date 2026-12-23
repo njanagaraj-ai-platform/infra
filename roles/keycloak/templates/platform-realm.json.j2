@@ -87,4 +87,48 @@
       "groups": ["/admins"]
     }
   ]
+{% if keycloak_entra_client_id %}
+{% set entra = 'https://login.microsoftonline.com/' ~ keycloak_entra_tenant_id %}
+  ,
+  "identityProviders": [
+    {
+      "alias": "entra",
+      "displayName": "Microsoft Entra ID",
+      "providerId": "oidc",
+      "enabled": true,
+      "trustEmail": false,
+      "storeToken": false,
+      "firstBrokerLoginFlowAlias": "first broker login",
+      "config": {
+        "issuer": {{ (entra ~ '/v2.0') | to_json }},
+        "authorizationUrl": {{ (entra ~ '/oauth2/v2.0/authorize') | to_json }},
+        "tokenUrl": {{ (entra ~ '/oauth2/v2.0/token') | to_json }},
+        "jwksUrl": {{ (entra ~ '/discovery/v2.0/keys') | to_json }},
+        "useJwksUrl": "true",
+        "validateSignature": "true",
+        "clientId": {{ keycloak_entra_client_id | to_json }},
+        "clientSecret": {{ keycloak_entra_client_secret | to_json }},
+        "clientAuthMethod": "client_secret_post",
+        "defaultScope": "openid profile email",
+        "pkceEnabled": "true",
+        "pkceMethod": "S256",
+        "disableUserInfo": "true",
+        "syncMode": "FORCE"
+      }
+    }
+  ],
+  "identityProviderMappers": [
+    {
+      "name": "Entra admin group",
+      "identityProviderAlias": "entra",
+      "identityProviderMapper": "oidc-advanced-group-idp-mapper",
+      "config": {
+        "syncMode": "INHERIT",
+        "claims": {{ [{'key': 'groups', 'value': keycloak_entra_admin_group_id}] | to_json | to_json }},
+        "are.claim.values.regex": "false",
+        "group": "/admins"
+      }
+    }
+  ]
+{% endif %}
 }
