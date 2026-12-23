@@ -139,8 +139,8 @@ vault_keycloak_entra_admin_group_id: "<the group's Object ID>"
 
 Run the playbook. A new realm gets the provider when Keycloak imports it. If the realm already exists, bring the change
 in as [Working on it](#working-on-it) says. To keep the realm's users, use a
-[partial import](https://www.keycloak.org/docs/latest/server_admin/index.html#importing-a-realm-from-exported-json-file)
-of `identityProviders` and `identityProviderMappers` instead.
+[partial import](https://www.keycloak.org/server/importExport#_importing_and_exporting_by_using_the_admin_console) of
+`identityProviders` and `identityProviderMappers` instead.
 
 Keycloak checks the group at every sign-in, so a change in Entra applies the next time the person signs in.
 
