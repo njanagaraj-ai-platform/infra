@@ -80,7 +80,9 @@ services:
       OAUTH2_PROXY_ALLOWED_GROUPS: admins
       OAUTH2_PROXY_EMAIL_DOMAINS: "*"
       OAUTH2_PROXY_OIDC_EMAIL_CLAIM: sub
-      # After an hour the proxy asks Keycloak again, so someone who left the group loses access.
+      # After an hour the proxy asks Keycloak again, so someone who left Keycloak's group loses access. Keycloak learns
+      # that someone left the Entra group only when they next sign in through Entra ID. Its own sign-in lasts up to 10
+      # hours, so they can keep access for about 11.
       OAUTH2_PROXY_COOKIE_EXPIRE: 1h
       OAUTH2_PROXY_COOKIE_NAME: __Host-mlflow
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
