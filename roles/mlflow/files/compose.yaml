@@ -92,7 +92,8 @@ services:
       # MLflow doesn't need to know who signed in.
       OAUTH2_PROXY_PASS_BASIC_AUTH: "false"
       OAUTH2_PROXY_PASS_USER_HEADERS: "false"
-      OAUTH2_PROXY_SILENCE_PING_LOGGING: "true"
+      # nginx logs each request already. The proxy still logs each sign-in.
+      OAUTH2_PROXY_REQUEST_LOGGING: "false"
     secrets: [oauth2_proxy_client_secret, oauth2_proxy_cookie_secret]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:4180/ping"]
