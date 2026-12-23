@@ -26,6 +26,22 @@
     mode: "0400"
   no_log: true
 
+# oauth2-proxy runs as uid 65532. It takes each file's exact bytes as the secret, so they have no newline.
+- name: Write oauth2-proxy's secrets
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ mlflow_dir }}/secrets/{{ item.name }}"
+    owner: "65532"
+    group: root
+    mode: "0400"
+  loop:
+    - {name: oauth2_proxy_client_secret, value: "{{ mlflow_client_secret }}"}
+    - {name: oauth2_proxy_cookie_secret, value: "{{ mlflow_cookie_secret }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  notify: Restart oauth2-proxy
+
 - name: Copy the Dockerfile and the Compose file
   ansible.builtin.copy:
     src: "{{ item }}"
@@ -35,7 +51,7 @@
     mode: "0644"
   loop: [Dockerfile, compose.yaml]
 
-- name: Start MLflow
+- name: Start MLflow and oauth2-proxy
   community.docker.docker_compose_v2:
     project_src: "{{ mlflow_dir }}"
     state: present

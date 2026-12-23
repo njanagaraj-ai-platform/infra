@@ -11,6 +11,7 @@ keycloak_db_password: "{{ vault_keycloak_db_password }}"
 keycloak_admin_password: "{{ vault_keycloak_admin_password }}"
 keycloak_model_api_client_secret: "{{ vault_keycloak_model_api_client_secret }}"
 keycloak_grafana_client_secret: "{{ vault_grafana_client_secret }}"
+keycloak_mlflow_client_secret: "{{ vault_mlflow_client_secret }}"
 keycloak_test_user_password: "{{ vault_keycloak_test_user_password }}"
 
 # Sign-in with Microsoft Entra ID. A vault without these leaves it off.
@@ -20,6 +21,9 @@ keycloak_entra_client_secret: "{{ vault_keycloak_entra_client_secret | default('
 keycloak_entra_admin_group_id: "{{ vault_keycloak_entra_admin_group_id | default('') }}"
 
 mlflow_db_password: "{{ vault_mlflow_db_password }}"
+mlflow_client_secret: "{{ vault_mlflow_client_secret }}"
+# Encrypts the sign-in cookie. It must be exactly 32 characters, so make it with `openssl rand -hex 16`.
+mlflow_cookie_secret: "{{ vault_mlflow_cookie_secret }}"
 
 grafana_client_secret: "{{ vault_grafana_client_secret }}"
 grafana_admin_password: "{{ vault_grafana_admin_password }}"

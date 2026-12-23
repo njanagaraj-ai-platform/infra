@@ -1,0 +1,8 @@
+# oauth2-proxy reads its secrets only when it starts.
+- name: Restart oauth2-proxy
+  community.docker.docker_compose_v2:
+    project_src: "{{ mlflow_dir }}"
+    services: [oauth2-proxy]
+    state: restarted
+    wait: true
+    wait_timeout: 60

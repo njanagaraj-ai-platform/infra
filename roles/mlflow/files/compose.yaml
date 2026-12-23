@@ -46,12 +46,70 @@ services:
       # The first start creates MLflow's tables.
       start_period: 120s
       start_interval: 2s
-    # No ports. nginx reaches MLflow at mlflow:5000 over the platform network.
+    # No ports. oauth2-proxy, training and the model service reach MLflow at mlflow:5000 over the platform network.
+    networks: [platform]
+
+  # MLflow can't use Keycloak itself. nginx sends its site here, and only signed-in admins get through to MLflow.
+  oauth2-proxy:
+    # yamllint disable-line rule:line-length
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6-alpine@sha256:398b6e2ee5b8c9d61ae8f099236568b9eae9cdc28f5645542bb1e03d57d477ed
+    # The Alpine image has wget for the health check, but it runs as root unless told otherwise.
+    user: "65532:65532"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_UPSTREAMS: http://mlflow:5000
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_CLIENT_ID: mlflow
+      OAUTH2_PROXY_CLIENT_SECRET_FILE: /run/secrets/oauth2_proxy_client_secret
+      OAUTH2_PROXY_REDIRECT_URL: https://mlflow.localhost:8443/oauth2/callback
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_SCOPE: openid
+      # The browser goes to Keycloak through nginx. The proxy itself reaches Keycloak over the platform network, so it
+      # can't look these addresses up at the issuer's.
+      OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+      OAUTH2_PROXY_OIDC_ISSUER_URL: https://auth.localhost:8443/realms/platform
+      OAUTH2_PROXY_LOGIN_URL: https://auth.localhost:8443/realms/platform/protocol/openid-connect/auth
+      OAUTH2_PROXY_REDEEM_URL: http://keycloak:8080/realms/platform/protocol/openid-connect/token
+      OAUTH2_PROXY_OIDC_JWKS_URL: http://keycloak:8080/realms/platform/protocol/openid-connect/certs
+      # MLflow has no read-only role: whoever gets in can delete models and register new ones. So only Keycloak's admins
+      # get in. The group decides, not the email address, so any address will do and the proxy never needs it.
+      OAUTH2_PROXY_ALLOWED_GROUPS: admins
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_OIDC_EMAIL_CLAIM: sub
+      # After an hour the proxy asks Keycloak again, so someone who left the group loses access.
+      OAUTH2_PROXY_COOKIE_EXPIRE: 1h
+      OAUTH2_PROXY_COOKIE_NAME: __Host-mlflow
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_SECRET_FILE: /run/secrets/oauth2_proxy_cookie_secret
+      # Nothing uses Keycloak's tokens after the sign-in, so they stay out of the cookie.
+      OAUTH2_PROXY_SESSION_COOKIE_MINIMAL: "true"
+      # Go straight to Keycloak's sign-in page.
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      # MLflow doesn't need to know who signed in.
+      OAUTH2_PROXY_PASS_BASIC_AUTH: "false"
+      OAUTH2_PROXY_PASS_USER_HEADERS: "false"
+      # nginx logs each request already. The proxy still logs each sign-in.
+      OAUTH2_PROXY_REQUEST_LOGGING: "false"
+    secrets: [oauth2_proxy_client_secret, oauth2_proxy_cookie_secret]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:4180/ping"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    # No ports. nginx reaches the proxy at oauth2-proxy:4180 over the platform network.
     networks: [platform]
 
 secrets:
   pgpass:
     file: ./secrets/pgpass
+  oauth2_proxy_client_secret:
+    file: ./secrets/oauth2_proxy_client_secret
+  oauth2_proxy_cookie_secret:
+    file: ./secrets/oauth2_proxy_cookie_secret
 
 volumes:
   artifacts:
