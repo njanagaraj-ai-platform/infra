@@ -6,8 +6,8 @@ cloud server later.
 | Service | What it does |
 |---|---|
 | nginx | Serves every site over HTTPS. The only way in |
-| Keycloak and Postgres | Tokens for the model API, and sign-in for Grafana. Postgres also holds MLflow's runs |
-| MLflow | Tracks training runs and models |
+| Keycloak and Postgres | Tokens for the model API, and sign-in for Grafana and MLflow. Postgres also holds MLflow's runs |
+| MLflow and oauth2-proxy | MLflow tracks training runs and models. oauth2-proxy adds the sign-in through Keycloak |
 | Prometheus | Collects metrics from nginx and the model service |
 | Grafana | Dashboards of those metrics, with sign-in through Keycloak |
 
@@ -63,7 +63,10 @@ the client credentials grant, and send the token with each request to the model 
 [model-service README](https://github.com/njanagaraj-ai-platform/model-service#call-it) shows how to get a token and
 call the API. People sign in to Grafana through the `grafana` client.
 
-MLflow is at https://mlflow.localhost:8443. It has no sign-in yet, so it is only reachable from your Mac.
+MLflow is at https://mlflow.localhost:8443. It opens Keycloak's sign-in page first, and only members of Keycloak's
+`admins` group, such as `alice`, get in. MLflow has no Keycloak support of its own, so
+[oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) in front of it does this. Training and the model service
+reach MLflow inside Docker, without a sign-in.
 
 The model API is at https://api.localhost:8443, once you start it from the
 [model-service](https://github.com/njanagaraj-ai-platform/model-service) repo.
@@ -114,7 +117,8 @@ limactl start --name platform --memory 5 lima/platform.yaml
 This is optional. Without it, people sign in to Grafana as `alice`. With it, Keycloak's sign-in page also offers
 **Microsoft Entra ID**, through Keycloak's
 [identity brokering](https://www.keycloak.org/docs/latest/server_admin/index.html#_identity_broker_oidc). Members of one
-Entra group get Keycloak's `admins` group, and so Grafana's Admin role. Everyone else in the tenant can only view.
+Entra group get Keycloak's `admins` group, and so Grafana's Admin role and MLflow. Everyone else in the tenant can only
+view Grafana.
 
 Use a personal Entra tenant, never an employer's. A free Azure account comes with one. In the
 [Entra admin center](https://entra.microsoft.com):
@@ -214,7 +218,8 @@ gitleaks checks each commit for plain ones. Each secret's name starts with `vaul
 where the playbook uses it, as the
 [Ansible tips](https://docs.ansible.com/ansible/latest/tips_tricks/ansible_tips_tricks.html#keep-vaulted-variables-safely-visible)
 suggest. Change a secret with `ansible-vault edit inventory/group_vars/local/vault.yml`. Make each new password with
-`openssl rand -hex 32`. Hex needs no escaping in any file the playbook writes.
+`openssl rand -hex 32`. Hex needs no escaping in any file the playbook writes. `vault_mlflow_cookie_secret` is the
+exception: oauth2-proxy wants exactly 32 characters, so use `openssl rand -hex 16`.
 
 The realm comes from `roles/keycloak/templates/platform-realm.json.j2`. Ansible fills in the client secrets and
 `alice`'s password from the vault, and Keycloak imports the file when it starts. As Keycloak's [import
